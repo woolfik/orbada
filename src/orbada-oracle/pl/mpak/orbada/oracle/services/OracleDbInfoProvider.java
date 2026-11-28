@@ -466,7 +466,8 @@ public class OracleDbInfoProvider extends DatabaseInfoProvider {
       "EXECUTE", "ENABLE", "STORAGE", "INITRANS", "MAXTRANS", "COMPUTE",
       "STATISTICS", "NEXT", "MINEXTENTS", "PCTINCREASE", "FREELISTS", "FREELIST",
       "GROUPS", "PCTUSED", "LOGGING", "MOVEMENT", "AS", "AND", "OR",
-      "CONSTRUCTOR", "MEMBER", "STATIC", "WAIT", "FORALL"
+      "CONSTRUCTOR", "MEMBER", "STATIC", "WAIT", "FORALL",
+      "CROSS", "LATERAL", "APPLY", "MERGE", "MATCHED", "PIVOT", "UNPIVOT"
     };
     return list;
   }

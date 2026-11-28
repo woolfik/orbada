@@ -3,8 +3,11 @@ package pl.mpak.orbada.datamove;
 import java.io.File;
 import java.util.List;
 import pl.mpak.orbada.Consts;
+import pl.mpak.orbada.datamove.services.DataCompareProvider;
 import pl.mpak.orbada.datamove.services.ExportMoveDataService;
 import pl.mpak.orbada.datamove.services.QueryCreateTableService;
+import pl.mpak.orbada.datamove.services.SchemaCompareProvider;
+import pl.mpak.orbada.datamove.services.SchemaDocProvider;
 import pl.mpak.orbada.plugins.OrbadaPlugin;
 import pl.mpak.orbada.plugins.queue.PluginMessage;
 import pl.mpak.util.id.VersionID;
@@ -158,7 +161,10 @@ public class OrbadaDataMovePlugin extends OrbadaPlugin {
   public Class<IPluginProvider>[] getProviderArray() {
     return new Class[] {
       ExportMoveDataService.class,
-      QueryCreateTableService.class
+      QueryCreateTableService.class,
+      DataCompareProvider.class,
+      SchemaCompareProvider.class,
+      SchemaDocProvider.class
     };
   }
 

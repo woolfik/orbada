@@ -1,6 +1,7 @@
 package pl.mpak.orbada.imports.csv.engine;
 
 import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 
@@ -53,6 +54,7 @@ public class CsvImportConfiguration {
   private boolean useTextQualifier = true;
   private boolean ignoreErrors = false;
   private String encoding = "UTF-8";
+  private String sheetName;
   private boolean headerPresent = true;
   private int precisionRound = 10;
   
@@ -84,6 +86,28 @@ public class CsvImportConfiguration {
   
   public CsvReader createReader() throws FileNotFoundException {
     return configureReader(new CsvReader(fileName, delimiter, Charset.forName(encoding)));
+  }
+
+  /** Czy plik importu jest arkuszem Excela (.xls/.xlsx/.xlsm) - wtedy separator, kodowanie itp. nie maja znaczenia. */
+  public boolean isExcel() {
+    return ExcelRowSource.isExcelFile(fileName);
+  }
+
+  /** Zrodlo wierszy: arkusz Excela albo plik CSV. */
+  public RowSource createRowSource() throws IOException {
+    if (isExcel()) {
+      return new ExcelRowSource(new File(fileName), sheetName, trimWhitespace, skipEmptyRecords);
+    }
+    return new CsvRowSource(createReader());
+  }
+
+  /** Arkusz Excela do importu; null - pierwszy. */
+  public String getSheetName() {
+    return sheetName;
+  }
+
+  public void setSheetName(String sheetName) {
+    this.sheetName = sheetName;
   }
 
   public char getDelimiter() {

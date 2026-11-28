@@ -27,7 +27,7 @@ public class OrbadaJavaSyntaxDocument extends JavaSyntaxDocument {
   }
   
   public static void loadSettings(SyntaxDocument doc) {
-    ISettings settings = Application.get().getSettings(Consts.javaSyntaxSettings);
+    ISettings settings = Application.get().getSettings(pl.mpak.sky.gui.swing.DarkTheme.settingKey(Consts.javaSyntaxSettings));
     for (SyntaxStyle style : doc.getStyleMap().values()) {
       String ss = settings.getValue(style.getName(), "");
       if (!"".equals(ss)) {
@@ -42,7 +42,7 @@ public class OrbadaJavaSyntaxDocument extends JavaSyntaxDocument {
   }
   
   public static void storeSettings(SyntaxDocument doc) {
-    ISettings settings = Application.get().getSettings(Consts.javaSyntaxSettings);
+    ISettings settings = Application.get().getSettings(pl.mpak.sky.gui.swing.DarkTheme.settingKey(Consts.javaSyntaxSettings));
     for (SyntaxStyle style : doc.getStyleMap().values()) {
       settings.setValue(style.getName(), style.toString());
     }

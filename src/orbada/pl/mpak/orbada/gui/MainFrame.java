@@ -94,6 +94,7 @@ import pl.mpak.sky.SkySetting;
 import pl.mpak.sky.gui.mr.ModalResult;
 import pl.mpak.sky.gui.swing.Action;
 import pl.mpak.sky.gui.swing.MessageBox;
+import pl.mpak.sky.gui.swing.DarkTheme;
 import pl.mpak.sky.gui.swing.SwingUtil;
 import pl.mpak.sky.gui.swing.TabCloseComponent;
 import pl.mpak.sky.gui.swing.comp.ToolButton;
@@ -786,14 +787,19 @@ public class MainFrame extends javax.swing.JFrame implements IProcessMessagable 
 
     QueryTableCellRenderer.colorizedCells = getSettings().getValue(Consts.colorizedQueryTable, QueryTableCellRenderer.colorizedCells);
     QueryTableCellRenderer.nullValue = getSettings().getValue(Consts.queryTableNullValue, QueryTableCellRenderer.nullValue);
-    QueryTableCellRenderer.numberColor = getSettings().getValue(Consts.queryTableColorNumber, QueryTableCellRenderer.numberColor);
-    QueryTableCellRenderer.stringColor = getSettings().getValue(Consts.queryTableColorString, QueryTableCellRenderer.stringColor);
-    QueryTableCellRenderer.boolColor = getSettings().getValue(Consts.queryTableColorBool, QueryTableCellRenderer.boolColor);
-    QueryTableCellRenderer.dateColor = getSettings().getValue(Consts.queryTableColorDate, QueryTableCellRenderer.dateColor);
-    QueryTableCellRenderer.nullColor = getSettings().getValue(Consts.queryTableColorNull, QueryTableCellRenderer.nullColor);
-    QueryTableCellRenderer.nullColor = getSettings().getValue(Consts.queryTableColorNull, QueryTableCellRenderer.nullColor);
+    // I7: przy ciemnym wygladzie osobne klucze kolorow i ciemne wartosci domyslne (DarkTheme)
+    // Wartosci domyslne wg biezacego wygladu, takze po jego zmianie w trakcie dzialania (Application.updateLAF)
+    boolean dark = DarkTheme.isDark();
+    QueryTableCellRenderer.updateLookAndFeelColors();
+    Color tableForeground = javax.swing.UIManager.getColor("Table.foreground"); //NOI18N
+    QueryTableCellRenderer.numberColor = getSettings().getValue(DarkTheme.settingKey(Consts.queryTableColorNumber), dark ? DarkTheme.TABLE_NUMBER : QueryTableCellRenderer.DEFAULT_NUMBER_COLOR);
+    QueryTableCellRenderer.stringColor = getSettings().getValue(DarkTheme.settingKey(Consts.queryTableColorString), tableForeground != null ? tableForeground : (dark ? new Color(210, 210, 210) : Color.BLACK));
+    QueryTableCellRenderer.boolColor = getSettings().getValue(DarkTheme.settingKey(Consts.queryTableColorBool), dark ? DarkTheme.TABLE_BOOL : QueryTableCellRenderer.DEFAULT_BOOL_COLOR);
+    QueryTableCellRenderer.dateColor = getSettings().getValue(DarkTheme.settingKey(Consts.queryTableColorDate), dark ? DarkTheme.TABLE_DATE : QueryTableCellRenderer.DEFAULT_DATE_COLOR);
+    QueryTableCellRenderer.nullColor = getSettings().getValue(DarkTheme.settingKey(Consts.queryTableColorNull), dark ? DarkTheme.TABLE_NULL : QueryTableCellRenderer.DEFAULT_NULL_COLOR);
     if (!getSettings().getValue(Consts.defaultColorSelectedTableRow, false)) {
-      QueryTableCellRenderer.selectionBackground = getSettings().getValue(Consts.colorSelectedTableRow, new Color(140, 165, 200));
+      Color selection = dark ? javax.swing.UIManager.getColor("Table.selectionBackground") : null; //NOI18N
+      QueryTableCellRenderer.selectionBackground = getSettings().getValue(DarkTheme.settingKey(Consts.colorSelectedTableRow), selection != null ? selection : new Color(140, 165, 200));
     }
     DataTable.dataFont = getSettings().getValue(Consts.queryTableDataFont, DataTable.dataFont);
     javax.swing.UIManager.put("ColorizedTable.eventRowShift", getSettings().getValue(Consts.tableEvenRowShift, 15L).intValue()); //NOI18N
@@ -862,8 +868,18 @@ public class MainFrame extends javax.swing.JFrame implements IProcessMessagable 
     SyntaxTextArea.apply(new ApplySyntaxTextAreaEvent() {
       @Override
       public void apply(SyntaxTextArea editor) {
-        editor.getEditorArea().setBackground(getSettings().getValue("syntax-editor-background-color", editor.getEditorArea().getBackground())); //NOI18N
+        // tlo bez wlasnego ustawienia dla biezacego wygladu: z wygladu (po jego zmianie zostaloby tlo poprzedniego)
+        Color background = editor.getEditorArea().getBackground();
+        Color lafBackground = javax.swing.UIManager.getColor("TextArea.background"); //NOI18N
+        if (!(background instanceof javax.swing.plaf.UIResource) && lafBackground != null) {
+          background = lafBackground;
+        }
+        editor.getEditorArea().setBackground(getSettings().getValue(DarkTheme.settingKey("syntax-editor-background-color"), background)); //NOI18N
         editor.getEditorArea().setFont(getSettings().getValue("syntax-editor-font", editor.getEditorArea().getFont())); //NOI18N
+        if (editor.getDocument() != null) {
+          DarkTheme.applySyntax(editor.getDocument());
+          editor.repaint();
+        }
         if (editor.getDocument() instanceof OrbadaSQLSyntaxDocument) {
           OrbadaSQLSyntaxDocument.loadSettings(editor.getDocument());
           editor.repaint();

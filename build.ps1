@@ -187,6 +187,10 @@ $jdbcDrivers = @(
   # Oracle 12c-26ai; ojdbc6/ojdbc14 z 1.2.6 nowe bazy odrzucaja (ORA-28040)
   @{ Url = "https://repo1.maven.org/maven2/com/oracle/database/jdbc/ojdbc11/23.26.3.0.0/ojdbc11-23.26.3.0.0.jar"
      Sha256 = "764cc3f88454d1be117e155d01ed617467b984c9c68f13090dd6083799d2bb8c"; Plik = "ojdbc11.jar" }
+  # Ten sam sterownik dla Javy 8-10 (ojdbc11 ma klasy Javy 11): DriverClassLoaderManager bierze go zamiast ojdbc11.jar,
+  # gdy Orbada dziala na Javie starszej niz 11. Manifest tez ma "Class-Path: oraclepki.jar" (oraclepki: klasy Javy 8)
+  @{ Url = "https://repo1.maven.org/maven2/com/oracle/database/jdbc/ojdbc8/23.26.3.0.0/ojdbc8-23.26.3.0.0.jar"
+     Sha256 = "e568862d2f8ff043b86cda4a2ea896437ae9354ece60a2242ce38fdda9ccc52a"; Plik = "ojdbc8.jar" }
   # Oracle Wallet (F2): bez oraclepki ojdbc11 po cichu pomija wallet (ORA-01017). Wystarczy, ze lezy obok
   # ojdbc11.jar - manifest ojdbc11 ma "Class-Path: oraclepki.jar", wiec wpis w DRIVERS.DRV_EXTRA_LIBRARY zbedny
   @{ Url = "https://repo1.maven.org/maven2/com/oracle/database/security/oraclepki/23.26.3.0.0/oraclepki-23.26.3.0.0.jar"
@@ -207,6 +211,13 @@ $jdbcDrivers = @(
 foreach ($d in $jdbcDrivers) {
   Copy-Item (Get-Pobrany $d) (Join-Path $out "jdbc\$($d.Plik)")
 }
+
+# Wyglad FlatLaf (I7, wtyczka orbada-laf-flatlaf): Light, Dark, IntelliJ, Darcula; Java 8+, Apache 2.0.
+# startup.jar dodaje do classpath JAR-y z lib\ rekurencyjnie, wiec wystarczy lib\laf\flatlaf.jar
+$flatlaf = @{ Url = "https://repo1.maven.org/maven2/com/formdev/flatlaf/3.6/flatlaf-3.6.jar"
+              Sha256 = "2df1e3183600262a15f76aa4ae5acc2c154e884f7672bddaaac66842a37cf3f0" }
+New-Item -ItemType Directory -Force (Join-Path $out "lib\laf") | Out-Null
+Copy-Item (Get-Pobrany $flatlaf) (Join-Path $out "lib\laf\flatlaf.jar")
 
 # Historia wersji i zmian (Pomoc > Ostatnie zmiany, gdy GitHub niedostepny): changes.json z repo zamiast pliku autora
 New-Item -ItemType Directory -Force "$out\doc" | Out-Null

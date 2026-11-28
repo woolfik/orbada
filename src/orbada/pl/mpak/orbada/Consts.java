@@ -22,8 +22,8 @@ public class Consts {
   private final static StringManager stringManager = StringManagerFactory.getStringManager(Consts.class);
 
   // 1.3.1 - pierwsze wydanie po przejeciu projektu (1.2.6 beta to ostatnie wydanie autora)
-  public final static VersionID orbadaVersion = new VersionID(1, 3, 9, 508);
-  public final static String orbadaReleaseDate = "2026-11-16";
+  public final static VersionID orbadaVersion = new VersionID(1, 3, 10, 509);
+  public final static String orbadaReleaseDate = "2026-11-27";
   public final static String orbadaSubname = "Fuerteventura, Hiszpania"; // ORBADA Fuerteventura (F3)
   
   public final static String orbadaUserId = "20080808194053-00000D1B617B0B5A-EBA871AB";
@@ -89,6 +89,7 @@ public class Consts {
   public final static String orbadaLafNimRODPluginId = "orbada-laf-nimrod-plugin";
   public final static String orbadaLafSubstancePluginId = "orbada-laf-substance-plugin";
   public final static String orbadaLafJTatooPluginId = "orbada-laf-jtatoo-plugin";
+  public final static String orbadaLafFlatLafPluginId = "orbada-laf-flatlaf-plugin";
   public final static String orbadaExportDataTextPluginId = "orbada-export-data-text-plugin";
   public final static String orbadaAdderPluginId = "orbada-adder-plugin";
   public final static String orbadaMySQLAutocompletePluginId = "orbada-mysql-autocomplete-plugin";

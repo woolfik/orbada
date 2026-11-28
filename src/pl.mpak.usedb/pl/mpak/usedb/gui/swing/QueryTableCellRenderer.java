@@ -40,11 +40,28 @@ public class QueryTableCellRenderer implements TableCellRenderer {
       Math.min(Math.max(0, selectionBackground.getGreen() -focusColumnShift), 255), 
       Math.min(Math.max(0, selectionBackground.getBlue() -focusColumnShift), 255));
   
-  public static Color dateColor = new java.awt.Color(0, 0x80, 0);
+  /** Domyslne kolory danych (jasny wyglad) */
+  public static final Color DEFAULT_DATE_COLOR = new java.awt.Color(0, 0x80, 0);
+  public static final Color DEFAULT_NUMBER_COLOR = Color.RED;
+  public static final Color DEFAULT_NULL_COLOR = new Color(192, 192, 192);
+  public static final Color DEFAULT_BOOL_COLOR = Color.CYAN;
+
+  public static Color dateColor = DEFAULT_DATE_COLOR;
   public static Color stringColor = UIManager.getColor("Table.foreground");
-  public static Color numberColor = Color.RED;
-  public static Color nullColor = new Color(192, 192, 192);
-  public static Color boolColor = Color.CYAN;
+  public static Color numberColor = DEFAULT_NUMBER_COLOR;
+  public static Color nullColor = DEFAULT_NULL_COLOR;
+  public static Color boolColor = DEFAULT_BOOL_COLOR;
+
+  /**
+   * Odswieza kolory brane z Look And Feel (fokus, zaznaczenie) - po zmianie wygladu w trakcie dzialania.
+   * Wlasny kolor zaznaczenia trzeba ustawic ponownie po wywolaniu.
+   */
+  public static void updateLookAndFeelColors() {
+    focusForeground = UIManager.getColor("Table.focusCellForeground");
+    focusBackground = UIManager.getColor("Table.focusCellBackground");
+    Color selection = UIManager.getColor("Table.selectionBackground");
+    selectionBackground = selection == null ? new Color(204, 204, 255) : selection;
+  }
   
   public static String nullValue = "{null}";
 

@@ -8,7 +8,8 @@ _pobrane/
 *.bak
 .idea/
 nbproject/private/
-.claude/gpt-review/
+# Pliki robocze Claude (review GPT, pomysly.html, testy)
+.claude/
 # Projekt NetBeans: pliki generowane przez NetBeans przy otwarciu (zrodlo: skrypty/netbeans-projekt.ps1)
 nbproject/build-impl.xml
 nbproject/genfiles.properties

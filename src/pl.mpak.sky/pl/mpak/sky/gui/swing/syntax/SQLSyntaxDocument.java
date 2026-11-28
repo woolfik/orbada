@@ -288,6 +288,8 @@ public class SQLSyntaxDocument extends SyntaxDocument {
     addSingleKeyWord("INNER", KEYWORD);
     addSingleKeyWord("FULL", KEYWORD);
     addSingleKeyWord("JOIN", KEYWORD);
+    addSingleKeyWord("CROSS", KEYWORD);
+    addSingleKeyWord("LATERAL", KEYWORD);
   }
   
   public void defaultDocumentationKeywords() {

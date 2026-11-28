@@ -1,22 +1,120 @@
 {
   "specVersion": "1.0.0.0",
   "application": "Orbada",
-  "generated": "2026-11-16 09:22:41",
+  "generated": "2026-11-27 13:11:53",
   "projectPage": "https://github.com/woolfik/orbada",
   "lastVersion": {
-    "id": "20261116092241-1309000000000000-00000000",
-    "created": "2026-11-16 09:22:41",
-    "updated": "2026-11-16 09:22:41",
-    "released": "2026-11-16",
-    "version": "1.3.9.508 Fuerteventura, Hiszpania",
+    "id": "20261127131153-1310000000000000-00000000",
+    "created": "2026-11-27 13:11:53",
+    "updated": "2026-11-27 13:11:53",
+    "released": "2026-11-27",
+    "version": "1.3.10.509 Fuerteventura, Hiszpania",
     "description": "",
     "downloadPage": "https://github.com/woolfik/orbada/releases/latest",
-    "downloadUrl": "https://github.com/woolfik/orbada/releases/download/v1.3.9/orbada-1.3.9.zip",
-    "sha256": "aa5026e859b7782340864e06fae970b3bd4f6f2b1c8904c690675d7ba83b4c18",
-    "size": 70001855
+    "downloadUrl": "https://github.com/woolfik/orbada/releases/download/v1.3.10/orbada-1.3.10.zip",
+    "sha256": "7347b2be62e72ff577d673c5e37929ca8b56ddc774b141dbd6e92ac3e499b8c7",
+    "size": 78265331
   },
   "versions": [
     {
+      "id": "20261127131153-1310000000000000-00000000",
+      "created": "2026-11-27 13:11:53",
+      "updated": "2026-11-27 13:11:53",
+      "released": "2026-11-27",
+      "version": "1.3.10.509 Fuerteventura, Hiszpania",
+      "description": "",
+      "downloadPage": "https://github.com/woolfik/orbada/releases/latest",
+      "downloadUrl": "https://github.com/woolfik/orbada/releases/download/v1.3.10/orbada-1.3.10.zip",
+      "sha256": "7347b2be62e72ff577d673c5e37929ca8b56ddc774b141dbd6e92ac3e499b8c7",
+      "size": 78265331,
+      "details": [
+        {
+          "id": "20261127131153-1310000000000000-00000001",
+          "created": "2026-11-27 13:11:53",
+          "updated": "2026-11-27 13:11:53",
+          "type": "Added",
+          "title": "Formatowanie SQL i PL/SQL (Ctrl+B)"
+        },
+        {
+          "id": "20261127131153-1310000000000000-00000002",
+          "created": "2026-11-27 13:11:53",
+          "updated": "2026-11-27 13:11:53",
+          "type": "Added",
+          "title": "Kolorowanie sk\u0142adni"
+        },
+        {
+          "id": "20261127131153-1310000000000000-00000003",
+          "created": "2026-11-27 13:11:53",
+          "updated": "2026-11-27 13:11:53",
+          "type": "Added",
+          "title": "Skrypty SQL\\*Plus w Oracle"
+        },
+        {
+          "id": "20261127131153-1310000000000000-00000004",
+          "created": "2026-11-27 13:11:53",
+          "updated": "2026-11-27 13:11:53",
+          "type": "Added",
+          "title": "Wynik skryptu"
+        },
+        {
+          "id": "20261127131153-1310000000000000-00000005",
+          "created": "2026-11-27 13:11:53",
+          "updated": "2026-11-27 13:11:53",
+          "type": "Added",
+          "title": "Eksport do JSON i Markdown"
+        },
+        {
+          "id": "20261127131153-1310000000000000-00000006",
+          "created": "2026-11-27 13:11:53",
+          "updated": "2026-11-27 13:11:53",
+          "type": "Added",
+          "title": "Import z Excela"
+        },
+        {
+          "id": "20261127131153-1310000000000000-00000007",
+          "created": "2026-11-27 13:11:53",
+          "updated": "2026-11-27 13:11:53",
+          "type": "Added",
+          "title": "Por\u00f3wnanie danych"
+        },
+        {
+          "id": "20261127131153-1310000000000000-00000008",
+          "created": "2026-11-27 13:11:53",
+          "updated": "2026-11-27 13:11:53",
+          "type": "Added",
+          "title": "Por\u00f3wnanie schemat\u00f3w"
+        },
+        {
+          "id": "20261127131153-1310000000000000-00000009",
+          "created": "2026-11-27 13:11:53",
+          "updated": "2026-11-27 13:11:53",
+          "type": "Added",
+          "title": "Dokumentacja schematu do HTML"
+        },
+        {
+          "id": "20261127131153-1310000000000000-00000010",
+          "created": "2026-11-27 13:11:53",
+          "updated": "2026-11-27 13:11:53",
+          "type": "Added",
+          "title": "Ciemny, nowoczesny wygl\u0105d (FlatLaf)"
+        },
+        {
+          "id": "20261127131153-1310000000000000-00000011",
+          "created": "2026-11-27 13:11:53",
+          "updated": "2026-11-27 13:11:53",
+          "type": "Added",
+          "title": "Okno wyboru aliasu TNS samo znajduje tnsnames.ora"
+        },
+        {
+          "id": "20261127131153-1310000000000000-00000012",
+          "created": "2026-11-27 13:11:53",
+          "updated": "2026-11-27 13:11:53",
+          "type": "Fixed",
+          "title": "Oracle (ojdbc11) i Oracle TNS (ojdbc11) na Javie 8"
+        }
+      ]
+    },
+{
       "id": "20261116092241-1309000000000000-00000000",
       "created": "2026-11-16 09:22:41",
       "updated": "2026-11-16 09:22:41",

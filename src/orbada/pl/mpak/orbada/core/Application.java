@@ -357,6 +357,10 @@ public class Application implements IApplication, WindowListener {
       public void run() {
         initLAF();
         try {
+          // I7: kolory edytora i siatek (jasne/ciemne) wg nowego wygladu
+          if (getMainFrame() != null) {
+            getMainFrame().applySettings();
+          }
           SwingUtilities.updateComponentTreeUI(getMainFrame());
           Component comp = FocusManager.getCurrentManager().getFocusOwner();
           Window current = (Window)SwingUtil.getOwnerComponent(Window.class, comp);

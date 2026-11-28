@@ -159,7 +159,9 @@ public class OrbadaExportPlugin extends OrbadaPlugin {
       ExportToClipboard.class,
       ExportToHtml.class,
       ExportToXml.class,
-      ExportToSqlInsert.class
+      ExportToSqlInsert.class,
+      ExportToJson.class,
+      ExportToMarkdown.class
     };
   }
 

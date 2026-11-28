@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.StringTokenizer;
 
 import javax.swing.ImageIcon;
+import pl.mpak.sky.gui.swing.DarkTheme;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.AttributeSet;
@@ -80,6 +81,9 @@ public class SyntaxDocument extends PlainDocument {
     SyntaxStyle style = new SyntaxStyle("Selected line", new Color(150, 150, 250));
     style.setEnabled(false);
     styleMap.put(SELECTED_LINE, style);
+    for (SyntaxStyle s : styleMap.values()) {
+      DarkTheme.applySyntax(s);
+    }
     lines.add(new LineInfo());
     defaultSnippet();
   }
@@ -94,6 +98,7 @@ public class SyntaxDocument extends PlainDocument {
   }
   
   public void addStyle(int styleId, SyntaxStyle style) {
+    DarkTheme.applySyntax(style);
     styleMap.put(styleId, style);
   }
   

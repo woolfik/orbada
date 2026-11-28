@@ -28,7 +28,7 @@ public class OrbadaSyntaxTextArea extends AbsOrbadaSyntaxTextArea {
     
     if (Application.get() != null) {
       OrbadaSQLSyntaxDocument.loadSettings(syntaxDocument);
-      getEditorArea().setBackground(Application.get().getSettings().getValue("syntax-editor-background-color", getEditorArea().getBackground()));
+      getEditorArea().setBackground(Application.get().getSettings().getValue(pl.mpak.sky.gui.swing.DarkTheme.settingKey("syntax-editor-background-color"), getEditorArea().getBackground()));
       getEditorArea().setFont(Application.get().getSettings().getValue("syntax-editor-font", getEditorArea().getFont()));
     }
     java.awt.EventQueue.invokeLater(new Runnable() {

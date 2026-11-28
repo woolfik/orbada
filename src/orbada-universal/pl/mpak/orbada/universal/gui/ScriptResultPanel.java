@@ -12,7 +12,21 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringReader;
+import java.io.BufferedWriter;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.lang.reflect.InvocationTargetException;
+import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Locale;
+import java.awt.BorderLayout;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPasswordField;
+import javax.swing.JTextField;
+import javax.swing.event.AncestorEvent;
+import javax.swing.event.AncestorListener;
 import javax.swing.JTabbedPane;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Style;
@@ -32,6 +46,7 @@ import pl.mpak.usedb.core.QueryField;
 import pl.mpak.usedb.script.ErrorScriptEventObject;
 import pl.mpak.usedb.script.SQLScript;
 import pl.mpak.usedb.script.ScriptListener;
+import pl.mpak.usedb.script.SqlPlusHost;
 import pl.mpak.usedb.util.SQLUtil;
 import pl.mpak.util.ExceptionUtil;
 import pl.mpak.util.FileUtil;
@@ -59,7 +74,10 @@ public class ScriptResultPanel extends javax.swing.JPanel implements Closeable {
   private CommandListener commandListener;
   private IViewAccesibilities accesibilities;
   private boolean firstShown;
-  
+  /** ORBADA (I27): SPOOL - kopia wyniku skryptu w pliku */
+  private final Object spoolLock = new Object();
+  private Writer spoolWriter;
+
   /** Creates new form QueryHistoryPanel */
   public ScriptResultPanel(IViewAccesibilities accesibilities) {
     this.accesibilities = accesibilities;
@@ -119,6 +137,7 @@ public class ScriptResultPanel extends javax.swing.JPanel implements Closeable {
   }
   
   public void append(final String text) {
+    writeSpool(text);
     java.awt.EventQueue.invokeLater(new Runnable() {
       public void run() {
         resultLength += text.length();
@@ -143,6 +162,7 @@ public class ScriptResultPanel extends javax.swing.JPanel implements Closeable {
   }
   
   public void appendError(final String text, final String cmd) {
+    writeSpool(text);
     java.awt.EventQueue.invokeLater(new Runnable() {
       public void run() {
         errorList.add(resultLength);
@@ -169,6 +189,157 @@ public class ScriptResultPanel extends javax.swing.JPanel implements Closeable {
   }
 
   public void execute(Database database, final String text) {
+    execute(database, text, null);
+  }
+
+  // ----------------------------------------------------------------------------------- ORBADA (I27): SQL*Plus
+
+  private static boolean isOracle(Database database) {
+    if ("Oracle".equalsIgnoreCase(database.getDriverType())) {
+      return true;
+    }
+    try {
+      String product = database.getMetaData() == null ? null : database.getMetaData().getDatabaseProductName();
+      return product != null && product.toLowerCase(Locale.ROOT).indexOf("oracle") >= 0;
+    } catch (SQLException ex) {
+      return false;
+    }
+  }
+
+  private void writeSpool(String text) {
+    synchronized (spoolLock) {
+      if (spoolWriter != null) {
+        try {
+          spoolWriter.write(text.replace("\n", System.getProperty("line.separator")));
+          spoolWriter.flush();
+        } catch (IOException ex) {
+          closeSpool();
+          appendError("SPOOL: " + ex.getMessage() + "\n", "SPOOL");
+        }
+      }
+    }
+  }
+
+  private void openSpool(File file, boolean appendToFile) throws IOException {
+    synchronized (spoolLock) {
+      closeSpool();
+      if (file != null) {
+        spoolWriter = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(file, appendToFile)));
+      }
+    }
+  }
+
+  private void closeSpool() {
+    synchronized (spoolLock) {
+      if (spoolWriter != null) {
+        try {
+          spoolWriter.close();
+        } catch (IOException ex) {
+          ExceptionUtil.processException(ex);
+        }
+        spoolWriter = null;
+      }
+    }
+  }
+
+  /** Pytanie o wartosc zmiennej (&amp;x, ACCEPT); null - anulowano */
+  private String askValueDialog(String name, String prompt, String defaultValue, boolean hide) {
+    String message = prompt != null && prompt.length() > 0 ? prompt
+      : MessageFormat.format(stringManager.getString("ScriptResultPanel-sqlplus-value"), name);
+    final JTextField field = hide ? new JPasswordField(30) : new JTextField(30);
+    if (defaultValue != null) {
+      field.setText(defaultValue);
+      field.selectAll();
+    }
+    field.addAncestorListener(new AncestorListener() {
+      public void ancestorAdded(AncestorEvent event) {
+        field.requestFocusInWindow();
+      }
+      public void ancestorRemoved(AncestorEvent event) {
+      }
+      public void ancestorMoved(AncestorEvent event) {
+      }
+    });
+    JPanel panel = new JPanel(new BorderLayout(4, 4));
+    panel.add(new JLabel(message), BorderLayout.NORTH);
+    panel.add(field, BorderLayout.CENTER);
+    int r = JOptionPane.showConfirmDialog(SwingUtil.getRootFrame(), panel,
+      stringManager.getString("ScriptResultPanel-sqlplus-value-title"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
+    return r == JOptionPane.OK_OPTION ? field.getText() : null;
+  }
+
+  private class PanelSqlPlusHost implements SqlPlusHost {
+    public String askValue(final String name, final String prompt, final String defaultValue, final boolean hide) {
+      final String[] result = new String[1];
+      Runnable r = new Runnable() {
+        public void run() {
+          result[0] = askValueDialog(name, prompt, defaultValue, hide);
+        }
+      };
+      if (java.awt.EventQueue.isDispatchThread()) {
+        r.run();
+      } else {
+        try {
+          java.awt.EventQueue.invokeAndWait(r);
+        } catch (InterruptedException ex) {
+          Thread.currentThread().interrupt();
+          return null;
+        } catch (InvocationTargetException ex) {
+          ExceptionUtil.processException(ex);
+          return null;
+        }
+      }
+      return result[0];
+    }
+    public void print(String text) {
+      append(text + "\n");
+    }
+    public void error(String text) {
+      appendError(text.endsWith("\n") ? text : text + "\n", text);
+    }
+    public void spool(File file, boolean appendToFile) throws IOException {
+      openSpool(file, appendToFile);
+    }
+  }
+
+  /** Czy polecenie zmienia rekordy (INSERT/UPDATE/DELETE/MERGE/UPSERT, WITH ... DML) - wtedy liczba rekordow ma sens. */
+  static boolean isDml(String sql) {
+    if (sql == null) {
+      return false;
+    }
+    int i = 0;
+    int n = sql.length();
+    while (i < n) {
+      char c = sql.charAt(i);
+      if (Character.isWhitespace(c) || c == '(') {
+        i++;
+      }
+      else if (sql.startsWith("--", i)) {
+        int e = sql.indexOf('\n', i);
+        i = e < 0 ? n : e + 1;
+      }
+      else if (sql.startsWith("/*", i)) {
+        int e = sql.indexOf("*/", i + 2);
+        i = e < 0 ? n : e + 2;
+      }
+      else {
+        break;
+      }
+    }
+    int s = i;
+    while (i < n && Character.isLetter(sql.charAt(i))) {
+      i++;
+    }
+    String w = sql.substring(s, i).toUpperCase(Locale.ROOT);
+    return w.equals("INSERT") || w.equals("UPDATE") || w.equals("DELETE") || w.equals("MERGE")
+      || w.equals("UPSERT") || w.equals("REPLACE") || w.equals("WITH");
+  }
+
+  /**
+   * Wykonanie skryptu. Dla Oracle w trybie SQL*Plus (DEFINE, &amp;x, @plik, SPOOL, ...); scriptFile - plik z edytora
+   * (katalog dla @plik i SPOOL), moze byc null.
+   */
+  public void execute(Database database, final String text, File scriptFile) {
     if (textResult.getDocument().getLength() > 0) {
       switch (MessageBox.show(SwingUtil.getRootFrame(), stringManager.getString("ScriptResultPanel-clear_result-title"), stringManager.getString("ScriptResultPanel-clear_result-q"), ModalResult.YESNOCANCEL, MessageBox.QUESTION)) {
         case ModalResult.CANCEL:
@@ -182,6 +353,11 @@ public class ScriptResultPanel extends javax.swing.JPanel implements Closeable {
     }
     
     final SQLScript script = new SQLScript(database);
+    if (isOracle(database)) {
+      script.setSqlPlus(true);
+      script.setSqlPlusHost(new PanelSqlPlusHost());
+      script.setBaseDir(scriptFile == null ? null : scriptFile.getAbsoluteFile().getParentFile());
+    }
     script.addScriptListener(new ScriptListener() {
       String cmdText;
       public void beforeScript(EventObject evt) {
@@ -197,7 +373,15 @@ public class ScriptResultPanel extends javax.swing.JPanel implements Closeable {
       }
       public void afterCommand(EventObject evt) {
         Command command = (Command)evt.getSource();
-        append(command.getUpdateCount() +" " +stringManager.getString("records-updated-count") +", " +StringUtil.formatTime(command.getExecutionTime()) +"\n\n");
+        String result;
+        if (command.getUpdateCount() >= 0 && isDml(command.getSqlText())) {
+          result = command.getUpdateCount() +" " +stringManager.getString("records-updated-count");
+        }
+        else {
+          // DDL, blok PL/SQL, CALL itp. - liczba rekordow nic nie mowi (0 albo -1)
+          result = stringManager.getString("command-executed");
+        }
+        append(result +", " +StringUtil.formatTime(command.getExecutionTime()) +"\n\n");
       }
       public void beforeQuery(EventObject evt) {
         Query query = (Query)evt.getSource();
@@ -279,6 +463,7 @@ public class ScriptResultPanel extends javax.swing.JPanel implements Closeable {
           ExceptionUtil.processException(ex);
         }
         finally {
+          closeSpool();
           accesibilities.getApplication().stopPleaseWait(wait);
           cmCancelScript.setEnabled(false);
           activateErrorList();

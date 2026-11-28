@@ -39,6 +39,7 @@ import pl.mpak.orbada.plugins.providers.LookAndFeelProvider;
 import pl.mpak.orbada.plugins.providers.PleaseWaitRendererProvider;
 import pl.mpak.sky.SkySetting;
 import pl.mpak.sky.gui.swing.ImageManager;
+import pl.mpak.sky.gui.swing.DarkTheme;
 import pl.mpak.sky.gui.swing.SwingUtil;
 import pl.mpak.sky.gui.swing.syntax.JavaSyntaxDocument;
 import pl.mpak.sky.gui.swing.syntax.SQLSyntaxDocument;
@@ -240,13 +241,13 @@ public class OrbadaSettingsDialog extends javax.swing.JDialog {
 
     // data lists
     checkColorizedQueryTable.setSelected(settings.getValue(Consts.colorizedQueryTable, QueryTableCellRenderer.colorizedCells));
-    panelColorNumber.setBackground(settings.getValue(Consts.queryTableColorNumber, QueryTableCellRenderer.numberColor));
-    panelColorString.setBackground(settings.getValue(Consts.queryTableColorString, QueryTableCellRenderer.stringColor));
-    panelColorBool.setBackground(settings.getValue(Consts.queryTableColorBool, QueryTableCellRenderer.boolColor));
-    panelColorDate.setBackground(settings.getValue(Consts.queryTableColorDate, QueryTableCellRenderer.dateColor));
-    panelColorNull.setBackground(settings.getValue(Consts.queryTableColorNull, QueryTableCellRenderer.nullColor));
+    panelColorNumber.setBackground(settings.getValue(DarkTheme.settingKey(Consts.queryTableColorNumber), QueryTableCellRenderer.numberColor));
+    panelColorString.setBackground(settings.getValue(DarkTheme.settingKey(Consts.queryTableColorString), QueryTableCellRenderer.stringColor));
+    panelColorBool.setBackground(settings.getValue(DarkTheme.settingKey(Consts.queryTableColorBool), QueryTableCellRenderer.boolColor));
+    panelColorDate.setBackground(settings.getValue(DarkTheme.settingKey(Consts.queryTableColorDate), QueryTableCellRenderer.dateColor));
+    panelColorNull.setBackground(settings.getValue(DarkTheme.settingKey(Consts.queryTableColorNull), QueryTableCellRenderer.nullColor));
     
-    panelColorSelectedTableRow.setBackground(settings.getValue(Consts.colorSelectedTableRow, QueryTableCellRenderer.selectionBackground));
+    panelColorSelectedTableRow.setBackground(settings.getValue(DarkTheme.settingKey(Consts.colorSelectedTableRow), QueryTableCellRenderer.selectionBackground));
     checkDefaultColorSelectedTableRow.setSelected(settings.getValue(Consts.defaultColorSelectedTableRow, false));
     spinEvenRowShift.setValue(settings.getValue(Consts.tableEvenRowShift, 15L).intValue());
     spinFocusedShift.setValue(settings.getValue(Consts.tableFocusedColumnShift, 30L).intValue());
@@ -258,7 +259,7 @@ public class OrbadaSettingsDialog extends javax.swing.JDialog {
     
     OrbadaSQLSyntaxDocument.loadSettings(sqlDocument);
     OrbadaJavaSyntaxDocument.loadSettings(javaDocument);
-    textEditorPreview.getEditorArea().setBackground(settings.getValue("syntax-editor-background-color", textEditorPreview.getEditorArea().getBackground()));
+    textEditorPreview.getEditorArea().setBackground(settings.getValue(pl.mpak.sky.gui.swing.DarkTheme.settingKey("syntax-editor-background-color"), textEditorPreview.getEditorArea().getBackground()));
     textEditorPreview.getEditorArea().setFont(settings.getValue("syntax-editor-font", textEditorPreview.getEditorArea().getFont()));
 
     String pwId = settings.getValue(Consts.pleaseWaitRendererSetting, DefaultPleaseWaitRenderer.uniqueId);
@@ -353,13 +354,13 @@ public class OrbadaSettingsDialog extends javax.swing.JDialog {
 
     // data lists
     settings.setValue(Consts.colorizedQueryTable, checkColorizedQueryTable.isSelected());
-    settings.setValue(Consts.queryTableColorNumber, panelColorNumber.getBackground());
-    settings.setValue(Consts.queryTableColorString, panelColorString.getBackground());
-    settings.setValue(Consts.queryTableColorBool, panelColorBool.getBackground());
-    settings.setValue(Consts.queryTableColorDate, panelColorDate.getBackground());
-    settings.setValue(Consts.queryTableColorNull, panelColorNull.getBackground());
+    settings.setValue(DarkTheme.settingKey(Consts.queryTableColorNumber), panelColorNumber.getBackground());
+    settings.setValue(DarkTheme.settingKey(Consts.queryTableColorString), panelColorString.getBackground());
+    settings.setValue(DarkTheme.settingKey(Consts.queryTableColorBool), panelColorBool.getBackground());
+    settings.setValue(DarkTheme.settingKey(Consts.queryTableColorDate), panelColorDate.getBackground());
+    settings.setValue(DarkTheme.settingKey(Consts.queryTableColorNull), panelColorNull.getBackground());
 
-    settings.setValue(Consts.colorSelectedTableRow, panelColorSelectedTableRow.getBackground());
+    settings.setValue(DarkTheme.settingKey(Consts.colorSelectedTableRow), panelColorSelectedTableRow.getBackground());
     settings.setValue(Consts.defaultColorSelectedTableRow, checkDefaultColorSelectedTableRow.isSelected());
     settings.setValue(Consts.tableEvenRowShift, (long)(Integer)spinEvenRowShift.getValue());
     settings.setValue(Consts.tableFocusedColumnShift, (long)(Integer)spinFocusedShift.getValue());
@@ -371,7 +372,7 @@ public class OrbadaSettingsDialog extends javax.swing.JDialog {
 
     OrbadaSQLSyntaxDocument.storeSettings(sqlDocument);
     OrbadaJavaSyntaxDocument.storeSettings(javaDocument);
-    settings.setValue("syntax-editor-background-color", textEditorPreview.getEditorArea().getBackground());
+    settings.setValue(DarkTheme.settingKey("syntax-editor-background-color"), textEditorPreview.getEditorArea().getBackground());
     settings.setValue("syntax-editor-font", textEditorPreview.getEditorArea().getFont());
 
     settings.setValue(Consts.pleaseWaitRendererSetting, pwrpa[comboPleaseWaitService.getSelectedIndex()].getRendererId());
@@ -384,8 +385,9 @@ public class OrbadaSettingsDialog extends javax.swing.JDialog {
       settings.setValue(Consts.lookAndFeelSetting, (String)null);
     }
     settings.setValue(Consts.lookAndFeelDefaultSetting, checkDefaultLookAndFeel.isSelected());
+    // poprzednia klasa wygladu takze przy powrocie do domyslnego - inaczej odznaczenie nie zmienialo wygladu
+    lastLafClass = Application.get().localProperties.getProperty("orbada.laf.class");
     if (!checkDefaultLookAndFeel.isSelected() && comboLookAndFeelService.getSelectedIndex() >= 0) {
-      lastLafClass = Application.get().localProperties.getProperty("orbada.laf.class");
       Application.get().localProperties.setProperty("orbada.laf.class", lafpa[comboLookAndFeelService.getSelectedIndex()].getLookAndFeelClass().getName());
     }
     else {

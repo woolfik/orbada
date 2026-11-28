@@ -17,7 +17,6 @@ import pl.mpak.usedb.util.SQLUtil;
 import pl.mpak.util.StringUtil;
 import pl.mpak.util.variant.VariantType;
 
-import com.csvreader.CsvReader;
 
 public class CsvImport {
   
@@ -170,6 +169,30 @@ public class CsvImport {
     }
     StringBuilder sb = new StringBuilder();
     String NL = System.getProperty("line.separator");
+    if (configuration.isExcel()) {
+      // arkusz Excela: wiersze z wartosciami rozdzielonymi tabulatorem
+      RowSource rows = null;
+      try {
+        rows = configuration.createRowSource();
+        while (rows.readRecord()) {
+          if (--rowCount < 0) {
+            break;
+          }
+          String[] values = rows.getValues();
+          for (int i = 0; i < values.length; i++) {
+            sb.append(i > 0 ? "\t" : "").append(values[i]);
+          }
+          sb.append(NL);
+        }
+      } catch (IOException ex) {
+        throw new IllegalStateException(ex.getMessage(), ex);
+      } finally {
+        if (rows != null) {
+          rows.close();
+        }
+      }
+      return sb.toString();
+    }
     Scanner scanner = new Scanner(new FileInputStream(configuration.getFileName()), configuration.getEncoding());
     try {
       while (scanner.hasNextLine()) {
@@ -191,7 +214,7 @@ public class CsvImport {
     }
 
     ArrayList<String[]> rows = new ArrayList<String[]>();
-    CsvReader csv = configuration.createReader();
+    RowSource csv = configuration.createRowSource();
     try {
       if (configuration.isHeaderPresent()) {
         csv.readHeaders();
@@ -221,13 +244,13 @@ public class CsvImport {
     }
 
     CsvImportColumn[] columns = null;
-    CsvReader csv = configuration.createReader();
+    RowSource csv = configuration.createRowSource();
     recordCount = 0;
     try {
       if (configuration.isHeaderPresent()) {
         csv.readHeaders();
         String[] headers = csv.getHeaders();
-        if (headers != null && headers.length == 1) {
+        if (headers != null && headers.length == 1 && !configuration.isExcel()) {
           Character ch = null;
           if (StringUtil.charCount(headers[0], ';') >= 1) {
             ch = ';';
@@ -247,7 +270,7 @@ public class CsvImport {
           if (ch != null) {
             csv.close();
             configuration.setDelimiter(ch);
-            csv = configuration.createReader();
+            csv = configuration.createRowSource();
             csv.readHeaders();
             headers = csv.getHeaders();
             if (headers != null && headers.length <= 1) {
@@ -421,7 +444,7 @@ public class CsvImport {
     }
     
     recordCount = 0;
-    CsvReader csv = configuration.createReader();
+    RowSource csv = configuration.createRowSource();
     try {
       if (configuration.isHeaderPresent()) {
         csv.readHeaders();

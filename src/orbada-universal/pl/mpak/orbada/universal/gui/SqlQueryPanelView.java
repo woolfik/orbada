@@ -1721,7 +1721,7 @@ private void cmExecuteActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
 private void cmExecuteAsScriptActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmExecuteAsScriptActionPerformed
   tabbedViews.setSelectedComponent(scriptResultPanel);
   textSqlEditor.getStatusBar().getPanel(PANEL_STATUS).setText(" ");
-  scriptResultPanel.execute(getDatabase(), textSqlEditor.getText());
+  scriptResultPanel.execute(getDatabase(), textSqlEditor.getText(), openedFile);
 }//GEN-LAST:event_cmExecuteAsScriptActionPerformed
 
 private void cmStoreActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmStoreActionPerformed

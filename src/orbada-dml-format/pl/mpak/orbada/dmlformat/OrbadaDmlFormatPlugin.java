@@ -147,6 +147,7 @@ public class OrbadaDmlFormatPlugin extends OrbadaPlugin {
     for (IPlugin plugin : loadedPlugins) {
       if ("orbada-universal-plugin".equals(plugin.getUniqueID())) { //$NON-NLS-1$
         classList.add(UniversalDmlFormatProvider.class);
+        classList.add(pl.mpak.orbada.dmlformat.services.SqlFormatSettingsProvider.class);
       }
     }
     return true;

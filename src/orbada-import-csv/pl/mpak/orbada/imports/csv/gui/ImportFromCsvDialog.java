@@ -16,12 +16,14 @@ import java.nio.charset.Charset;
 import java.util.Arrays;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JOptionPane;
 import pl.mpak.orbada.imports.csv.OrbadaImportCsvPlugin;
 import pl.mpak.orbada.imports.csv.engine.CsvImport;
 import pl.mpak.orbada.imports.csv.engine.CsvImportColumn;
 import pl.mpak.orbada.imports.csv.engine.CsvImportConfiguration;
 import pl.mpak.orbada.imports.csv.engine.CsvImportEvent;
 import pl.mpak.orbada.imports.csv.engine.CsvImportListener;
+import pl.mpak.orbada.imports.csv.engine.ExcelRowSource;
 import pl.mpak.sky.gui.mr.ModalResult;
 import pl.mpak.sky.gui.swing.MessageBox;
 import pl.mpak.sky.gui.swing.SwingUtil;
@@ -45,6 +47,8 @@ public class ImportFromCsvDialog extends javax.swing.JDialog {
   private CsvImportConfiguration config;
   private CsvImportColumn[] columns;
   private Database database;
+  /** arkusz Excela wybrany przy wyborze pliku (I29) */
+  private String sheetName;
   
   /** Creates new form ImportFromCsvDialog */
   public ImportFromCsvDialog(CsvImportConfiguration config, Database database) {
@@ -87,6 +91,8 @@ public class ImportFromCsvDialog extends javax.swing.JDialog {
     try {
       comboCharset.setText(config.getEncoding());
       textFileName.setText(config.getFileName());
+      sheetName = config.getSheetName();
+      updateExcelMode();
       if (config.getDelimiter() == '\t') {
         comboDelimiter.setText("TAB");
       }
@@ -139,6 +145,7 @@ public class ImportFromCsvDialog extends javax.swing.JDialog {
   private void dialogToConfig(CsvImportConfiguration config) {
     config.setEncoding(comboCharset.getText());
     config.setFileName(textFileName.getText());
+    config.setSheetName(ExcelRowSource.isExcelFile(textFileName.getText()) ? sheetName : null);
     if ("TAB".equals(comboDelimiter.getText())) {
       config.setDelimiter('\t');
     }
@@ -212,12 +219,53 @@ public class ImportFromCsvDialog extends javax.swing.JDialog {
       }
     } catch (Exception ex) {
     }
-    lastFile = FileUtil.selectFileToOpen(this, null, null, lastFile, new FileExtensionFilter[] {new FileExtensionFilter(stringManager.getString("ImportFromCsvDialog-csv-files"), new String[] {".csv"})});
+    lastFile = FileUtil.selectFileToOpen(this, null, null, lastFile, new FileExtensionFilter[] {
+      new FileExtensionFilter(stringManager.getString("ImportFromCsvDialog-csv-excel-files"), new String[] {".csv", ".xls", ".xlsx", ".xlsm"}),
+      new FileExtensionFilter(stringManager.getString("ImportFromCsvDialog-csv-files"), new String[] {".csv"}),
+      new FileExtensionFilter(stringManager.getString("ImportFromCsvDialog-excel-files"), new String[] {".xls", ".xlsx", ".xlsm"})});
     if (lastFile != null) {
-      textFileName.setText(lastFile.getAbsoluteFile().toString());
+      String name = lastFile.getAbsoluteFile().toString();
+      String sheet = null;
+      if (ExcelRowSource.isExcelFile(name)) {
+        try {
+          String[] sheets = ExcelRowSource.sheetNames(lastFile);
+          if (sheets.length == 0) {
+            MessageBox.show(this, stringManager.getString("error"), stringManager.getString("ImportFromCsvDialog-no-sheets"), ModalResult.OK, MessageBox.ERROR);
+            return false;
+          }
+          sheet = sheets[0];
+          if (sheets.length > 1) {
+            Object choice = JOptionPane.showInputDialog(this, stringManager.getString("ImportFromCsvDialog-sheet-dd"),
+              stringManager.getString("ImportFromCsvDialog-sheet-title"), JOptionPane.QUESTION_MESSAGE, null, sheets, sheets[0]);
+            if (choice == null) {
+              return false;
+            }
+            sheet = choice.toString();
+          }
+        } catch (Exception ex) {
+          MessageBox.show(this, stringManager.getString("error"), ex.getMessage(), ModalResult.OK, MessageBox.ERROR);
+          return false;
+        }
+      }
+      textFileName.setText(name);
+      sheetName = sheet;
+      updateExcelMode();
       return true;
     }
     return false;
+  }
+
+  /** Dla arkusza Excela opcje formatu CSV nie maja znaczenia - wylaczone; w tytule nazwa arkusza. */
+  private void updateExcelMode() {
+    boolean excel = ExcelRowSource.isExcelFile(textFileName.getText());
+    comboCharset.setEnabled(!excel);
+    comboDelimiter.setEnabled(!excel);
+    comboTextQualifier.setEnabled(!excel);
+    checkUseTextQualifier.setEnabled(!excel);
+    comboEscapeMode.setEnabled(!excel);
+    comboEndOfLineChar.setEnabled(!excel);
+    String title = stringManager.getString("ImportFromCsvDialog-title");
+    setTitle(excel && sheetName != null ? title + " - " + sheetName : title);
   }
   
   private void updateTableCreation() {
