@@ -6,8 +6,15 @@
 # Uzycie:
 #   .\build.ps1            # pelne budowanie
 #   .\build.ps1 -Run       # zbuduj i uruchom
+#   .\build.ps1 -BezJre    # bez wlasnej Javy w build\orbada\jre (szybciej; Orbada uruchomi Jave z PATH)
+#   .\build.ps1 -Jdk <dir> # inny JDK do budowania
+#
+# JDK: -Jdk, domyslnie OpenJDK Eclipse Temurin 27 w ~\.jdks\temurin-27.0.1 (z niego jlink robi jre\ w paczce -
+# licencja GPLv2 + Classpath Exception); gdy go nie ma - JAVA_HOME, a potem java z PATH.
 param(
   [switch]$Run,
+  [switch]$BezJre,
+  [string]$Jdk = "",
   [string]$Release = "8"
 )
 
@@ -38,8 +45,10 @@ function Get-JarTarget([string]$module) {
   }
 }
 
-# Narzedzia JDK: JAVA_HOME, a jesli brak - java.home z "java" na PATH (shim Oracle ma tylko java/javac, bez jar)
-$jdk = $env:JAVA_HOME
+# Narzedzia JDK: -Jdk, Temurin 27 z ~\.jdks, JAVA_HOME, a jesli brak - java.home z "java" na PATH
+# (shim Oracle ma tylko java/javac, bez jar)
+$temurin = Join-Path $env:USERPROFILE ".jdks\temurin-27.0.1"
+$jdk = if ($Jdk) { $Jdk } elseif (Test-Path (Join-Path $temurin "bin\javac.exe")) { $temurin } else { $env:JAVA_HOME }
 if (-not $jdk) {
   $ErrorActionPreference = "Continue"
   $jdk = (java -XshowSettings:properties -version 2>&1 | ForEach-Object { "$_" } |
@@ -49,8 +58,12 @@ if (-not $jdk) {
 $javac = Join-Path $jdk "bin\javac.exe"
 $jar   = Join-Path $jdk "bin\jar.exe"
 $java  = Join-Path $jdk "bin\java.exe"
-if (-not (Test-Path $jar)) { throw "Nie znaleziono JDK (jar.exe) w '$jdk' - ustaw JAVA_HOME" }
-Write-Host "== JDK: $jdk"
+if (-not (Test-Path $jar)) { throw "Nie znaleziono JDK (jar.exe) w '$jdk' - podaj -Jdk <katalog> (domyslnie $temurin) albo ustaw JAVA_HOME" }
+$jdkRelease = Join-Path $jdk "release"
+$jdkVendor = if (Test-Path $jdkRelease) {
+  ((Get-Content $jdkRelease | Where-Object { $_ -match '^IMPLEMENTOR_VERSION=|^IMPLEMENTOR=' } | Select-Object -Last 1) -replace '^[^=]*="?|"$', '')
+} else { "" }
+Write-Host "== JDK: $jdk $jdkVendor"
 
 function Invoke-Tool([string]$exe, [string[]]$toolArgs) {
   # javac pisze uwagi na stderr - w PowerShell 5.1 przy "Stop" bylyby traktowane jak blad
@@ -212,6 +225,22 @@ foreach ($d in $jdbcDrivers) {
   Copy-Item (Get-Pobrany $d) (Join-Path $out "jdbc\$($d.Plik)")
 }
 
+# F15: biblioteki Oracle do wpisu "Oracle" (DRV_EXTRA_LIBRARY w InternalDatabase): orai18n - zestawy znakow inne
+# niz UTF-8/ISO (np. EE8MSWIN1250, EE8ISO8859P2), xdb i xmlparserv2 - XMLType. Wersja jak ojdbc11; stare pliki z 1.2.6
+# w jdbc\ zostaja dla dawnych sterownikow, nowe w osobnym katalogu
+$oracleExtras = @(
+  @{ Url = "https://repo1.maven.org/maven2/com/oracle/database/nls/orai18n/23.26.3.0.0/orai18n-23.26.3.0.0.jar"
+     Sha256 = "f1583639ab751194b36c36a385ebf3c61655786c059f759066ec91b2e8924ae5"; Plik = "orai18n.jar" }
+  @{ Url = "https://repo1.maven.org/maven2/com/oracle/database/xml/xdb/23.26.3.0.0/xdb-23.26.3.0.0.jar"
+     Sha256 = "9dbba48cbca58fb5cc3f902e7a5356ad5a0e9bcc8e42bbbe6e66adf1d84f46d5"; Plik = "xdb.jar" }
+  @{ Url = "https://repo1.maven.org/maven2/com/oracle/database/xml/xmlparserv2/23.26.3.0.0/xmlparserv2-23.26.3.0.0.jar"
+     Sha256 = "b7ee75d15a191eb2005f481a4f87e594c0260aad2e68cc533c3e76ec3eea74c4"; Plik = "xmlparserv2.jar" }
+)
+New-Item -ItemType Directory -Force (Join-Path $out "jdbc\oracle") | Out-Null
+foreach ($d in $oracleExtras) {
+  Copy-Item (Get-Pobrany $d) (Join-Path $out "jdbc\oracle\$($d.Plik)")
+}
+
 # Wyglad FlatLaf (I7, wtyczka orbada-laf-flatlaf): Light, Dark, IntelliJ, Darcula; Java 8+, Apache 2.0.
 # startup.jar dodaje do classpath JAR-y z lib\ rekurencyjnie, wiec wystarczy lib\laf\flatlaf.jar
 $flatlaf = @{ Url = "https://repo1.maven.org/maven2/com/formdev/flatlaf/3.6/flatlaf-3.6.jar"
@@ -230,16 +259,47 @@ New-Item -ItemType Directory -Force "$out\fonts" | Out-Null
 # (sun.security.util.BitArray, sun.swing.SwingUtilities2 - ROADMAP T4)
 $jvmOpts = @("-Xms64M", "-Xmx1024M",
   "-Djava.system.class.loader=pl.mpak.startup.StartupClassLoader")
-"start javaw $($jvmOpts -join ' ') -jar startup.jar %1 %2 %3 %4" |
-  Set-Content -Encoding ascii "$out\orbada.bat"
+
+# F15: wlasna Java w paczce (jak SQL Developer "with JDK") - srodowisko z jlink z JDK, ktorym budujemy (Windows x64).
+# Moduly: cale Java SE + zestawy znakow (Cp1250 itp.), polskie formaty dat i liczb, PKCS#11 i magazyn Windows,
+# Kerberos i DNS dla ojdbc (LDAP, logowanie Kerberos), sun.misc dla starszych bibliotek
+if (-not $BezJre) {
+  $jlink = Join-Path $jdk "bin\jlink.exe"
+  # bez katalogu jmods jlink sklada obraz z samego JDK (JEP 493, np. Temurin 27)
+  if (-not (Test-Path $jlink)) { throw "Brak jlink w '$jdk' - pelny JDK albo -BezJre" }
+  $jreModules = @("java.se", "jdk.charsets", "jdk.localedata", "jdk.unsupported", "jdk.zipfs", "jdk.crypto.cryptoki",
+    "jdk.crypto.mscapi", "jdk.security.auth", "jdk.security.jgss", "jdk.naming.dns", "jdk.net", "jdk.accessibility",
+    "jdk.management") -join ","
+  Write-Host "== Java w paczce (jlink): $out\jre"
+  Invoke-Tool $jlink @("--add-modules", $jreModules, "--include-locales=en,pl", "--output", "$out\jre",
+    "--strip-debug", "--no-header-files", "--no-man-pages", "--compress=zip-6")
+}
+
+# orbada.bat: wlasna Java (jre\bin\javaw.exe) albo javaw z PATH (paczka -BezJre)
+$javaChoice = @(
+  'set "ORBADA_JAVA=javaw"',
+  'if exist "%~dp0jre\bin\javaw.exe" set "ORBADA_JAVA=%~dp0jre\bin\javaw.exe"')
+@('@echo off') + $javaChoice + @(
+  "start """" ""%ORBADA_JAVA%"" $($jvmOpts -join ' ') -jar startup.jar %1 %2 %3 %4"
+) | Set-Content -Encoding ascii "$out\orbada.bat"
 # Tryb diagnostyczny (zawieszenia, brak pamieci): te same limity pamieci co orbada.bat, dziennik w
 # %USERPROFILE%\.orbada\diag (pl.mpak.orbada.core.Diagnostics), zrzut sterty przy OutOfMemoryError
 @(
   '@echo off',
   'set ORBADA_DIAG=%USERPROFILE%\.orbada\diag',
-  'if not exist "%ORBADA_DIAG%" mkdir "%ORBADA_DIAG%"',
-  "start javaw $($jvmOpts -join ' ') -XX:+HeapDumpOnOutOfMemoryError ""-XX:HeapDumpPath=%ORBADA_DIAG%"" ""-Dorbada.diag=%ORBADA_DIAG%"" -jar startup.jar %1 %2 %3 %4"
+  'if not exist "%ORBADA_DIAG%" mkdir "%ORBADA_DIAG%"') + $javaChoice + @(
+  "start """" ""%ORBADA_JAVA%"" $($jvmOpts -join ' ') -XX:+HeapDumpOnOutOfMemoryError ""-XX:HeapDumpPath=%ORBADA_DIAG%"" ""-Dorbada.diag=%ORBADA_DIAG%"" -jar startup.jar %1 %2 %3 %4"
 ) | Set-Content -Encoding ascii "$out\orbada-diag.bat"
+# orbada.vbs (start bez okna konsoli) z 1.2.6 mial stare limity pamieci - ten sam wybor Javy co orbada.bat
+@(
+  'Set shell = CreateObject("WScript.Shell")',
+  'Set fso = CreateObject("Scripting.FileSystemObject")',
+  'dir = fso.GetParentFolderName(WScript.ScriptFullName)',
+  'java = "javaw"',
+  'If fso.FileExists(dir & "\jre\bin\javaw.exe") Then java = """" & dir & "\jre\bin\javaw.exe"""',
+  'shell.CurrentDirectory = dir',
+  "shell.Run java & "" $($jvmOpts -join ' ') -jar startup.jar"", 0"
+) | Set-Content -Encoding ascii "$out\orbada.vbs"
 Write-Host "== Gotowe: $out"
 
 if ($Run) {

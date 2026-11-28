@@ -10,7 +10,11 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.util.Enumeration;
@@ -288,7 +292,7 @@ public class AutoUpdate {
       File updater = new File(dir, "updater.jar");
       Files.copy(new File(newDir(), "startup.jar").toPath(), updater.toPath(), StandardCopyOption.REPLACE_EXISTING);
       boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
-      File java = new File(System.getProperty("java.home"), "bin" + File.separator + (windows ? "javaw.exe" : "java"));
+      File java = updaterJava(dir, windows);
       ProcessBuilder pb = new ProcessBuilder(java.getPath(), "-cp", updater.getPath(), UPDATER_CLASS,
         installDir().getPath(), newDir().getPath(), lock.getPath(), String.valueOf(restart));
       pb.directory(dir);
@@ -304,6 +308,40 @@ public class AutoUpdate {
     runningFile = raf;
     runningLock = l;
     readyFile().delete();
+  }
+
+  /**
+   * F15: Java dla Updatera. Orbada uruchomiona z wlasnej Javy (jre/ w katalogu instalacji, paczka dla Windows) -
+   * z jej kopii w update/runtime, bo Updater podmienia takze jre/, a w Windows dzialajacy javaw blokuje swoje pliki.
+   * Na innych systemach blokad nie ma - Java bez kopiowania.
+   */
+  static File updaterJava(File dir, boolean windows) throws IOException {
+    String exe = "bin" + File.separator + (windows ? "javaw.exe" : "java");
+    File home = new File(System.getProperty("java.home")).getCanonicalFile();
+    File install = installDir().getCanonicalFile();
+    // Path.startsWith porownuje cale skladniki sciezki (w Windows bez wzgledu na wielkosc liter)
+    if (!windows || !home.toPath().startsWith(install.toPath())) {
+      return new File(home, exe);
+    }
+    File runtime = new File(dir, "runtime");
+    deleteTree(runtime);
+    copyTree(home.toPath(), runtime.toPath());
+    return new File(runtime, exe);
+  }
+
+  private static void copyTree(final Path from, final Path to) throws IOException {
+    Files.walkFileTree(from, new SimpleFileVisitor<Path>() {
+      @Override
+      public FileVisitResult preVisitDirectory(Path d, BasicFileAttributes attrs) throws IOException {
+        Files.createDirectories(to.resolve(from.relativize(d)));
+        return FileVisitResult.CONTINUE;
+      }
+      @Override
+      public FileVisitResult visitFile(Path f, BasicFileAttributes attrs) throws IOException {
+        Files.copy(f, to.resolve(from.relativize(f)), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+        return FileVisitResult.CONTINUE;
+      }
+    });
   }
 
 }

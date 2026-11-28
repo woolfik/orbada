@@ -203,6 +203,11 @@ public class SchemaListDialog extends javax.swing.JDialog {
 
     int height = SwingUtil.setButtonSizesTheSame(new AbstractButton[] {buttonNew, buttonFunctions, buttonEdit, buttonDelete, buttonDrivers});
     SwingUtil.setButtonSizesTheSame(new AbstractButton[] {buttonConnect, buttonClose}, height);
+    // Zapamietany rozmiar (setBounds wyzej) mogl byc mniejszy niz zawartosc - np. po zmianie wygladu lub czcionki
+    // albo po wyrownaniu przyciskow; GroupLayout ucina wtedy prawa kolumne (pola i przycisk Zamknij).
+    java.awt.Dimension min = getMinimumSize();
+    setMinimumSize(min);
+    setSize(Math.max(getWidth(), min.width), Math.max(getHeight(), min.height));
     if (settings.getValue("search-focus", false)) {
       textSearchString.requestFocusInWindow();
     }

@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.sql.DriverPropertyInfo;
 import java.util.ArrayList;
 import java.util.Properties;
+import pl.mpak.orbada.util.OracleConnect;
 import pl.mpak.orbada.util.TnsNames;
 import javax.swing.AbstractButton;
 import javax.swing.ImageIcon;
@@ -64,6 +65,15 @@ public class SchemaEditDialog extends javax.swing.JDialog {
   private javax.swing.JButton buttonTns;
   private javax.swing.JButton buttonWallet;
   private javax.swing.JPanel panelOracleButtons;
+  // F15: polaczenie Oracle bez wyboru sterownika (OracleConnectionPanel zamiast pol host/baza/URL)
+  private javax.swing.JPanel panelDatabase;
+  private javax.swing.JPanel panelDriverCards;
+  private OracleConnectionPanel oraclePanel;
+  private boolean oracleMode;
+  private boolean initializing = true;
+  private String lastSyncedProperties;
+  /** Szerokosc kolumny etykiet zakladki Ogolne (takze OracleConnectionPanel) */
+  final static int labelWidth = 160;
   
   public SchemaEditDialog(String sch_id) throws IntrospectionException, UseDBException {
     super(SwingUtil.getRootFrame());
@@ -99,36 +109,6 @@ public class SchemaEditDialog extends javax.swing.JDialog {
 
   private void init() throws IntrospectionException, UseDBException {
     initTnsButton();
-    queryDrivers = InternalDatabase.get().createQuery();
-    try {
-      queryDrivers.setCacheData(true);
-      queryDrivers.setSqlText("select drv_id, drv_name, drv_type_name, drv_url_template, drv_class_name from drivers where drv_usr_id = :drv_usr_id or drv_usr_id is null order by drv_name, drv_id");
-      queryDrivers.paramByName("drv_usr_id").setString(Application.get().getUserId());
-      queryDrivers.open();
-      comboSchDrvId.setModel(new QueryComboBoxModel(queryDrivers, "drv_id"));
-      comboSchDrvId.setRenderer(new QueryListCellRenderer(queryDrivers, "drv_id", "drv_name"));
-      comboSchDrvId.addItemListener(new ItemListener() {
-        @Override
-        public void itemStateChanged(ItemEvent e) {
-          if (e.getStateChange() == ItemEvent.SELECTED) {
-            try {
-              if (queryDrivers.locate("drv_id", new Variant(e.getItem()))) {
-                labelDrvUrlTemplate.setText(queryDrivers.fieldByName("drv_url_template").getString());
-                setSettingsVisible(queryDrivers.fieldByName("drv_type_name").getString());
-              }
-              else {
-                labelDrvUrlTemplate.setText(" ");
-              }
-            } catch (Exception ex) {
-              ExceptionUtil.processException(ex);
-            }
-          }  
-        }
-      });
-    } catch(Exception e) {
-      ExceptionUtil.processException(e);
-    }
-    
     schemaLink = new RecordLink();
     schemaLink.add("SCH_NAME", textSchName, new FieldRequeiredNotNull(stringManager.getString("SchemaEditDialog-schema-name")));
     schemaLink.add("SCH_DRV_ID", comboSchDrvId, "selectedItem");
@@ -141,7 +121,8 @@ public class SchemaEditDialog extends javax.swing.JDialog {
     schemaLink.add("SCH_AUTO_COMMIT", checkSchAutoCommit, "selected", FieldLinkType.Boolean_TN);
     schemaLink.add("SCH_PROPERTIES", textProperties);
     schemaLink.add("SCH_USER_PROPERTIES", textUserProperties);
-    
+
+    boolean newSchema = false;
     if (sch_id != null) {
       schema = new Schema(InternalDatabase.get(), sch_id);
     }
@@ -156,8 +137,57 @@ public class SchemaEditDialog extends javax.swing.JDialog {
       schema = new Schema(InternalDatabase.get());
       schema.setUsrId(Application.get().getUserId());
       schema.fieldByName("SCH_NAME").setString("{user}@{host}");
+      newSchema = true;
     }
-    // musi byæ przed schemaLink.updateComponents
+    String currentDrvId = schema.fieldByName("SCH_DRV_ID").getValue().isNullValue() ? "" : schema.fieldByName("SCH_DRV_ID").getValue().toString();
+
+    queryDrivers = InternalDatabase.get().createQuery();
+    try {
+      queryDrivers.setCacheData(true);
+      // F15: stare sterowniki Oracle (ojdbc14, OCI, ojdbc11, TNS) tylko dla polaczen, ktore juz ich uzywaja -
+      // nowe polaczenia Oracle ida przez wpis "Oracle" bez wyboru sterownika (o ile jest w bazie Orbady)
+      // stare sterowniki Oracle z dopiskiem - "Oracle" z 1.2.6 (ojdbc14) mialby te sama nazwe co nowy wpis
+      String legacy = stringManager.getString("SchemaEditDialog-legacy-driver").replace("'", "''");
+      queryDrivers.setSqlText("select drv_id, case when coalesce(drv_type_name, '') = 'Oracle' and drv_id <> '" + OracleConnect.driverId + "' " +
+        "then drv_name || ' (" + legacy + ")' else drv_name end drv_name, drv_type_name, drv_url_template, drv_class_name from drivers " +
+        "where (drv_usr_id = :drv_usr_id or drv_usr_id is null) " +
+        "and (coalesce(drv_type_name, '') <> 'Oracle' or drv_id = :drv_oracle or drv_id = :drv_current " +
+        "or not exists (select 1 from drivers d2 where d2.drv_id = :drv_oracle2)) " +
+        "order by drv_name, drv_id");
+      queryDrivers.paramByName("drv_usr_id").setString(Application.get().getUserId());
+      queryDrivers.paramByName("drv_oracle").setString(OracleConnect.driverId);
+      queryDrivers.paramByName("drv_oracle2").setString(OracleConnect.driverId);
+      queryDrivers.paramByName("drv_current").setString(currentDrvId);
+      queryDrivers.open();
+      if (newSchema && queryDrivers.locate("drv_id", new Variant(OracleConnect.driverId))) {
+        schema.fieldByName("SCH_DRV_ID").setString(OracleConnect.driverId);
+      }
+      comboSchDrvId.setModel(new QueryComboBoxModel(queryDrivers, "drv_id"));
+      comboSchDrvId.setRenderer(new QueryListCellRenderer(queryDrivers, "drv_id", "drv_name"));
+      comboSchDrvId.addItemListener(new ItemListener() {
+        @Override
+        public void itemStateChanged(ItemEvent e) {
+          if (e.getStateChange() == ItemEvent.SELECTED) {
+            try {
+              if (queryDrivers.locate("drv_id", new Variant(e.getItem()))) {
+                labelDrvUrlTemplate.setText(queryDrivers.fieldByName("drv_url_template").getString());
+                setSettingsVisible(queryDrivers.fieldByName("drv_type_name").getString());
+              }
+              else {
+                labelDrvUrlTemplate.setText(" ");
+              }
+              updateDriverCard();
+            } catch (Exception ex) {
+              ExceptionUtil.processException(ex);
+            }
+          }
+        }
+      });
+    } catch(Exception e) {
+      ExceptionUtil.processException(e);
+    }
+
+    // ustawienia wtyczek - przed schemaLink.updateComponents
     SchemaSettingsProvider[] sspa = Application.get().getServiceArray(SchemaSettingsProvider.class);
     if (sspa != null) {
       for (SchemaSettingsProvider ssp : sspa) {
@@ -165,10 +195,29 @@ public class SchemaEditDialog extends javax.swing.JDialog {
       }
     }
 
+    initGeneralPanel();
     schemaLink.updateComponents(schema);
     checkPublicSchema.setEnabled(Application.get().isUserAdmin());
     checkPublicSchema.setSelected(schema.getUsrId() == null);
-    
+    initializing = false;
+    updateDriverCard();
+    tabbetSettings.addChangeListener(new javax.swing.event.ChangeListener() {
+      public void stateChanged(javax.swing.event.ChangeEvent e) {
+        if (!oracleMode) {
+          return;
+        }
+        if (tabbetSettings.getSelectedIndex() != 0) {
+          // zakladka Parametry JDBC pokazuje wlasnosci ustawione przez panel Oracle (rola, TNS, wallet)
+          syncOracle();
+        }
+        else if (!textProperties.getText().equals(lastSyncedProperties)) {
+          // wlasnosci zmienione recznie - rola i katalogi z nich
+          oraclePanel.setSpec(OracleConnect.parse(OracleConnect.buildUrl(oraclePanel.getSpec()), textProperties.getText()));
+          lastSyncedProperties = textProperties.getText();
+        }
+      }
+    });
+
     getRootPane().setDefaultButton(buttonOk);
     getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(cmCancel.getShortCut(), "cmCancel");
     getRootPane().getActionMap().put("cmCancel", cmCancel);
@@ -178,7 +227,145 @@ public class SchemaEditDialog extends javax.swing.JDialog {
     pack();
     SwingUtil.centerWithinScreen(this);
   }
-  
+
+  /**
+   * F15: zakladka Ogolne od nowa (GridBag zamiast ukladu z NetBeans): nazwa, sterownik, uzytkownik i haslo, pod
+   * nimi pola zalezne od sterownika - dla "Oracle" OracleConnectionPanel, dla pozostalych serwer/baza/port/URL.
+   */
+  private void initGeneralPanel() {
+    javax.swing.JPanel general = new javax.swing.JPanel(new java.awt.GridBagLayout());
+    general.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 10, 10, 10));
+    int y = 0;
+    generalRow(general, y++, jLabel1, textSchName);
+    generalRow(general, y++, jLabel2, comboSchDrvId);
+    generalRow(general, y++, jLabel4, textSchUser);
+    generalRow(general, y++, jLabel5, textSchPassword);
+
+    fixWidth(textSchUrl);
+    fixWidth(textSchDatabase);
+    javax.swing.JPanel generic = new javax.swing.JPanel(new java.awt.GridBagLayout());
+    generic.setOpaque(false);
+    int g = 0;
+    generalRow(generic, g++, jLabel3, textSchHost);
+    generalRow(generic, g++, jLabel6, panelDatabase);
+    javax.swing.JPanel port = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 0));
+    port.setOpaque(false);
+    textSchPort.setPreferredSize(new java.awt.Dimension(112, textSchPort.getPreferredSize().height));
+    port.add(textSchPort);
+    generalRow(generic, g++, jLabel7, port);
+    generalRow(generic, g++, null, labelDrvUrlTemplate);
+    javax.swing.JPanel url = new javax.swing.JPanel(new java.awt.BorderLayout(4, 0));
+    url.setOpaque(false);
+    url.add(textSchUrl, java.awt.BorderLayout.CENTER);
+    url.add(jButton1, java.awt.BorderLayout.EAST);
+    generalRow(generic, g++, jLabel8, url);
+
+    oraclePanel = new OracleConnectionPanel();
+    panelDriverCards = new javax.swing.JPanel(new java.awt.CardLayout());
+    panelDriverCards.setOpaque(false);
+    panelDriverCards.add(generic, "generic");
+    panelDriverCards.add(oraclePanel, "oracle");
+    java.awt.GridBagConstraints c = new java.awt.GridBagConstraints();
+    c.gridx = 0;
+    c.gridy = y++;
+    c.gridwidth = 2;
+    // bez weightx: element na dwie kolumny oddawalby zapas szerokosci takze kolumnie etykiet
+    c.fill = java.awt.GridBagConstraints.HORIZONTAL;
+    c.anchor = java.awt.GridBagConstraints.NORTH;
+    general.add(panelDriverCards, c);
+    generalRow(general, y++, null, checkSchAutoCommit);
+    generalRow(general, y++, null, checkPublicSchema);
+    c = new java.awt.GridBagConstraints();
+    c.gridy = y;
+    c.weighty = 1;
+    general.add(javax.swing.Box.createVerticalGlue(), c);
+    tabbetSettings.setComponentAt(0, general);
+  }
+
+  private static void generalRow(javax.swing.JPanel panel, int y, javax.swing.JLabel label, JComponent field) {
+    java.awt.GridBagConstraints c = new java.awt.GridBagConstraints();
+    c.gridx = 0;
+    c.gridy = y;
+    c.anchor = java.awt.GridBagConstraints.LINE_END;
+    c.insets = new java.awt.Insets(2, 0, 2, 6);
+    if (label == null) {
+      label = new javax.swing.JLabel();
+    }
+    label.setHorizontalAlignment(javax.swing.SwingConstants.RIGHT);
+    label.setPreferredSize(new java.awt.Dimension(labelWidth, label.getPreferredSize().height));
+    label.setMinimumSize(label.getPreferredSize());
+    fixWidth(field);
+    panel.add(label, c);
+    c = new java.awt.GridBagConstraints();
+    c.gridx = 1;
+    c.gridy = y;
+    c.weightx = 1;
+    c.anchor = java.awt.GridBagConstraints.LINE_START;
+    c.fill = java.awt.GridBagConstraints.HORIZONTAL;
+    c.insets = new java.awt.Insets(2, 0, 2, 0);
+    panel.add(field, c);
+  }
+
+  /**
+   * Pole tekstowe bez liczby kolumn ma szerokosc tekstu - dlugi URL poszerzalby okno, a za waski panel GridBag
+   * sciska etykiety; stala szerokosc preferowana, pole i tak wypelnia wiersz
+   */
+  static void fixWidth(JComponent field) {
+    if (field instanceof javax.swing.JTextField && ((javax.swing.JTextField)field).getColumns() == 0) {
+      ((javax.swing.JTextField)field).setColumns(20);
+    }
+  }
+
+  /** F15: pola wedlug wybranego sterownika; przejscie na "Oracle" i z powrotem przenosi host/baze/URL */
+  private void updateDriverCard() {
+    if (initializing) {
+      return;
+    }
+    boolean oracle = OracleConnect.driverId.equals(String.valueOf(comboSchDrvId.getSelectedItem()));
+    if (oracle && !oracleMode) {
+      String url = textSchUrl.getText().trim();
+      OracleConnect.Spec s;
+      if (url.regionMatches(true, 0, "jdbc:oracle:", 0, 12)) {
+        s = OracleConnect.parse(url, textProperties.getText());
+      }
+      else {
+        // nowe polaczenie albo URL innej bazy - z pol serwer, port, baza
+        s = OracleConnect.parse("", textProperties.getText());
+        s.host = textSchHost.getText().trim();
+        if (textSchPort.getText().trim().length() > 0) {
+          s.port = textSchPort.getText().trim();
+        }
+        s.database = textSchDatabase.getText().trim();
+      }
+      oraclePanel.setSpec(s);
+      lastSyncedProperties = textProperties.getText();
+    }
+    else if (!oracle && oracleMode) {
+      syncOracle();
+    }
+    oracleMode = oracle;
+    ((java.awt.CardLayout)panelDriverCards.getLayout()).show(panelDriverCards, oracle ? "oracle" : "generic");
+  }
+
+  /** F15: stan panelu Oracle do pol zapisywanych w polaczeniu (URL, serwer, port, baza, wlasnosci JDBC) */
+  private void syncOracle() {
+    if (!oracleMode) {
+      return;
+    }
+    OracleConnect.Spec s = oraclePanel.getSpec();
+    textSchUrl.setText(OracleConnect.buildUrl(s));
+    textSchHost.setText(oraclePanel.resolvedHost());
+    textSchPort.setText(oraclePanel.resolvedPort());
+    textSchDatabase.setText(s.kind == OracleConnect.Kind.URL ? "" : s.database);
+    textProperties.setText(OracleConnect.applyProperties(textProperties.getText(), s));
+    lastSyncedProperties = textProperties.getText();
+  }
+
+  /** F15: przy polaczeniu Oracle - komunikat o brakujacym polu albo null */
+  private String validateOracle() {
+    return oracleMode ? oraclePanel.validateSpec() : null;
+  }
+
   // ORBADA Fuerteventura (F1): przycisk "TNS..." obok pola "Baza danych" - wybor aliasu z tnsnames.ora
   private void initTnsButton() {
     buttonTns = new javax.swing.JButton(stringManager.getString("SchemaEditDialog-tns"));
@@ -203,7 +390,7 @@ public class SchemaEditDialog extends javax.swing.JDialog {
     panelOracleButtons.add(buttonWallet);
     panelOracleButtons.setVisible(false);
     // pole w panelu z przyciskiem; baseline z pola, zeby GroupLayout dalej wyrownywal je z etykieta
-    javax.swing.JPanel panelDatabase = new javax.swing.JPanel(new java.awt.BorderLayout(4, 0)) {
+    panelDatabase = new javax.swing.JPanel(new java.awt.BorderLayout(4, 0)) {
       @Override
       public int getBaseline(int width, int height) {
         // BorderLayout: pole (CENTER) zajmuje cala wysokosc panelu od y = 0, szerokosc bez przycisku (EAST)
@@ -216,7 +403,6 @@ public class SchemaEditDialog extends javax.swing.JDialog {
       }
     };
     panelDatabase.setOpaque(false);
-    ((javax.swing.GroupLayout)jPanel2.getLayout()).replace(textSchDatabase, panelDatabase);
     panelDatabase.add(textSchDatabase, java.awt.BorderLayout.CENTER);
     panelDatabase.add(panelOracleButtons, java.awt.BorderLayout.EAST);
   }
@@ -412,6 +598,11 @@ public class SchemaEditDialog extends javax.swing.JDialog {
   }
   
   private void updateSchema() throws Exception {
+    String oracleError = validateOracle();
+    if (oracleError != null) {
+      throw new Exception(oracleError);
+    }
+    syncOracle();
     schemaLink.updateRecord(schema);
     if (checkPublicSchema.isSelected()) {
       schema.setUsrId(null);
@@ -844,6 +1035,12 @@ private void cmSelectIconActionPerformed(java.awt.event.ActionEvent evt) {//GEN-
 }//GEN-LAST:event_cmSelectIconActionPerformed
 
 private void cmTestActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmTestActionPerformed
+    String oracleError = validateOracle();
+    if (oracleError != null) {
+      MessageBox.show(this, stringManager.getString("error"), oracleError, ModalResult.OK, MessageBox.ERROR);
+      return;
+    }
+    syncOracle();
     try {
       schemaLink.updateRecord(schema);
       TaskPool.getTaskPool().addTask(new Task(stringManager.getString("SchemaEditDialog-connection-testing")) {
@@ -883,6 +1080,7 @@ private void cmTestActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:
 
 private void cmAddJdbcPropertyActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmAddJdbcPropertyActionPerformed
   try {
+    syncOracle();
     schemaLink.updateRecord(schema);
     Driver driver = new Driver(InternalDatabase.get(), schema.getDrvId());
     java.sql.Driver sqlDriver = DriverClassLoaderManager.getDriver(

@@ -23,7 +23,10 @@ public class DriverClassLoaderManager {
   public static java.sql.Driver getDriver(String source, String extraLibs, String className) throws MalformedURLException, ClassNotFoundException, InstantiationException, IllegalAccessException {
     source = forRuntime(source);
     if (!StringUtil.isEmpty(source) && new File(source).exists()) {
-      DriverClassLoader dcl = driverMap.get(source);
+      // F15: klucz z bibliotekami dodatkowymi - "Oracle" (ojdbc11 + orai18n, xdb, xmlparserv2) i "Oracle (ojdbc11)"
+      // (sam ojdbc11) dziela plik sterownika, ale nie loader; biblioteki dodaje sie tylko przy tworzeniu loadera
+      String key = StringUtil.isEmpty(extraLibs) ? source : source + "|" + extraLibs;
+      DriverClassLoader dcl = driverMap.get(key);
       if (dcl == null) {
         dcl = new DriverClassLoader(source);
         if (!StringUtil.isEmpty(extraLibs)) {
@@ -35,7 +38,7 @@ public class DriverClassLoaderManager {
             }
           }
         }
-        driverMap.put(source, dcl);
+        driverMap.put(key, dcl);
       }
       return dcl.getDriver(className);
     }

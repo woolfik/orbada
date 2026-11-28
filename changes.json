@@ -1,22 +1,57 @@
 {
   "specVersion": "1.0.0.0",
   "application": "Orbada",
-  "generated": "2026-11-27 13:11:53",
+  "generated": "2026-11-28 21:40:58",
   "projectPage": "https://github.com/woolfik/orbada",
   "lastVersion": {
-    "id": "20261127131153-1310000000000000-00000000",
-    "created": "2026-11-27 13:11:53",
-    "updated": "2026-11-27 13:11:53",
-    "released": "2026-11-27",
-    "version": "1.3.10.509 Fuerteventura, Hiszpania",
+    "id": "20261128214058-1311000000000000-00000000",
+    "created": "2026-11-28 21:40:58",
+    "updated": "2026-11-28 21:40:58",
+    "released": "2026-11-28",
+    "version": "1.3.11.510 Fuerteventura, Hiszpania",
     "description": "",
     "downloadPage": "https://github.com/woolfik/orbada/releases/latest",
-    "downloadUrl": "https://github.com/woolfik/orbada/releases/download/v1.3.10/orbada-1.3.10.zip",
-    "sha256": "7347b2be62e72ff577d673c5e37929ca8b56ddc774b141dbd6e92ac3e499b8c7",
-    "size": 78265331
+    "downloadUrl": "https://github.com/woolfik/orbada/releases/download/v1.3.11/orbada-1.3.11.zip",
+    "sha256": "9548cdfa32d2c97f114ce8b49bf1ed0465a5eb1dd3b1d54d4a209c205176b28c",
+    "size": 121336645
   },
   "versions": [
     {
+      "id": "20261128214058-1311000000000000-00000000",
+      "created": "2026-11-28 21:40:58",
+      "updated": "2026-11-28 21:40:58",
+      "released": "2026-11-28",
+      "version": "1.3.11.510 Fuerteventura, Hiszpania",
+      "description": "",
+      "downloadPage": "https://github.com/woolfik/orbada/releases/latest",
+      "downloadUrl": "https://github.com/woolfik/orbada/releases/download/v1.3.11/orbada-1.3.11.zip",
+      "sha256": "9548cdfa32d2c97f114ce8b49bf1ed0465a5eb1dd3b1d54d4a209c205176b28c",
+      "size": 121336645,
+      "details": [
+        {
+          "id": "20261128214058-1311000000000000-00000001",
+          "created": "2026-11-28 21:40:58",
+          "updated": "2026-11-28 21:40:58",
+          "type": "Added",
+          "title": "Po\u0142\u0105czenie z Oracle bez wyboru sterownika (jak w SQL Developerze)"
+        },
+        {
+          "id": "20261128214058-1311000000000000-00000002",
+          "created": "2026-11-28 21:40:58",
+          "updated": "2026-11-28 21:40:58",
+          "type": "Added",
+          "title": "Java w paczce"
+        },
+        {
+          "id": "20261128214058-1311000000000000-00000003",
+          "created": "2026-11-28 21:40:58",
+          "updated": "2026-11-28 21:40:58",
+          "type": "Fixed",
+          "title": "Okno \u201eSchematy po\u0142\u0105cze\u0144 z baz\u0105 danych\u201d"
+        }
+      ]
+    },
+{
       "id": "20261127131153-1310000000000000-00000000",
       "created": "2026-11-27 13:11:53",
       "updated": "2026-11-27 13:11:53",

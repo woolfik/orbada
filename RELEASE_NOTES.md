@@ -1,5 +1,16 @@
 # ORBADA — informacje o wydaniach
 
+## ORBADA 1.3.11 „Fuerteventura” (2026-11-28)
+
+### Nowości
+
+- **Połączenie z Oracle bez wyboru sterownika (jak w SQL Developerze)** — w oknie nowego połączenia wybrany jest od razu typ „Oracle”: wystarczy podać użytkownika i hasło, rolę (domyślna, SYSDBA, SYSOPER, SYSBACKUP, SYSDG, SYSKM, SYSRAC, SYSASM) i rodzaj połączenia — podstawowe (serwer, port i nazwa usługi albo SID), TNS (alias z `tnsnames.ora` znalezionego automatycznie albo wskazanego przyciskiem Wybierz...), Wallet / Cloud (zip walleta z Autonomous Database albo katalog z `cwallet.sso`; zip jest rozpakowywany do profilu Orbady, a usługi do wyboru biorą się z walleta) albo własny URL JDBC (np. deskryptor albo LDAP). Pod polami widać URL, którym Orbada się połączy. Sterownik dobiera Orbada: Oracle JDBC 23.26 (na Javie 8–10 jego wersja dla Javy 8) razem z bibliotekami do zestawów znaków innych niż UTF-8 (np. EE8MSWIN1250) i typu XMLType — wszystkie pliki są w paczce. Istniejące połączenia działają jak dotąd na swoich sterownikach; stare sterowniki Oracle są na liście tylko przy takich połączeniach, z dopiskiem „stary sterownik”.
+- **Java w paczce** — paczka dla Windows ma własne środowisko Java 27 (OpenJDK Eclipse Temurin, katalog `jre`), więc wystarczy ją rozpakować i uruchomić `orbada.bat` — bez instalowania Javy. Bez katalogu `jre` Orbada uruchamia Javę zainstalowaną w systemie, jak dotąd. Automatyczna aktualizacja podmienia także `jre`.
+
+### Poprawki
+
+- **Okno „Schematy połączeń z bazą danych”** — gdy zapamiętany rozmiar okna był mniejszy niż jego zawartość (np. po zmianie wyglądu albo czcionki), prawa kolumna z polami i przyciskiem Zamknij wychodziła poza okno. Okno powiększa się teraz do potrzebnego rozmiaru i nie da się go zmniejszyć tak, by zawartość była ucięta.
+
 ## ORBADA 1.3.10 „Fuerteventura” (2026-11-27)
 
 ### Nowości

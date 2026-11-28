@@ -25,8 +25,9 @@ Wszystkie zmiany: [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
 ## Pobieranie
 
-Gotowa paczka jest w [wydaniach](https://github.com/woolfik/orbada/releases/latest): rozpakuj `orbada-1.3.1.zip`
-i uruchom `orbada\orbada.bat`. Wymagana Java 9 lub nowsza.
+Gotowa paczka jest w [wydaniach](https://github.com/woolfik/orbada/releases/latest): rozpakuj `orbada-<wersja>.zip`
+i uruchom `orbada\orbada.bat`. Od wersji 1.3.11 paczka ma własną Javę (Windows x64, katalog `jre`) —
+nie trzeba jej instalować; na innych systemach potrzebna Java 9 lub nowsza.
 
 Błędy i propozycje: [Issues](https://github.com/woolfik/orbada/issues) (także z menu programu).
 

@@ -651,6 +651,17 @@ public class InternalDatabase extends OrbadaDatabase {
               "VALUES('20261114000000-0000000000000005-00000002',NULL,'SQLite (sqlite-jdbc 3)','./jdbc/sqlite-jdbc.jar','SQLite','org.sqlite.JDBC','jdbc:sqlite:$(database)')");
             Logger.getLogger("orbada").info("IDE:UPDATE: Driver SQLite (sqlite-jdbc 3) added");
           }
+          // F15: "Oracle" jak w SQL Developerze - jeden wpis, rodzaj polaczenia (host/usluga/SID, TNS, wallet, URL)
+          // wybierany w OracleConnectionPanel; ojdbc11 (na Javie 8-10 ojdbc8) z orai18n, xdb i xmlparserv2 23.26
+          query.open("select drv_id from drivers where drv_id = '" + pl.mpak.orbada.util.OracleConnect.driverId + "'");
+          if (query.eof()) {
+            orbadaDatabase.executeCommand(
+              "INSERT INTO DRIVERS (DRV_ID, DRV_USR_ID, DRV_NAME, DRV_LIBRARY_SOURCE, DRV_EXTRA_LIBRARY, DRV_TYPE_NAME, DRV_CLASS_NAME, DRV_URL_TEMPLATE) " +
+              "VALUES('" + pl.mpak.orbada.util.OracleConnect.driverId + "',NULL,'Oracle','./jdbc/ojdbc11.jar'," +
+              "'./jdbc/oracle/orai18n.jar;./jdbc/oracle/xdb.jar;./jdbc/oracle/xmlparserv2.jar','Oracle','oracle.jdbc.OracleDriver'," +
+              "'jdbc:oracle:thin:@//{host}:{port}[1521]/{database}')");
+            Logger.getLogger("orbada").info("IDE:UPDATE: Driver Oracle (F15) added");
+          }
         }
       } finally {
         query.close();
