@@ -10,6 +10,7 @@ import pl.mpak.orbada.OrbadaException;
 import pl.mpak.orbada.core.Application;
 import pl.mpak.orbada.plugins.providers.DatabaseInfoProvider;
 import pl.mpak.orbada.plugins.providers.DatabaseProvider;
+import pl.mpak.orbada.util.SshTunnel;
 import pl.mpak.usedb.UseDBException;
 import pl.mpak.usedb.core.Database;
 import pl.mpak.usedb.core.DatabaseManager;
@@ -40,7 +41,8 @@ public class ConnectionFactory {
    */
   public ConnectionFactory(Database cloneDatabase) {
     this.cloneDatabase = cloneDatabase;
-    this.url = cloneDatabase.getUrl();
+    // I26: polaczenie przez tunel SSH ma w URL lokalny koniec tunelu - kopia zestawia wlasny tunel do URL oryginalnego
+    this.url = cloneDatabase.getUserProperties().getProperty(SshTunnel.keyOriginalUrl, cloneDatabase.getUrl());
     this.user = cloneDatabase.getUserName();
     this.password = cloneDatabase.getPassword();
     this.sch_id = cloneDatabase.getUserProperties().getProperty("schemaId");
@@ -125,7 +127,32 @@ public class ConnectionFactory {
     // ORBADA Fuerteventura (F1): URL z samym aliasem TNS - wskaz sterownikowi katalog tnsnames.ora,
     // jesli polaczenie go nie podaje (TNS_ADMIN / ORACLE_HOME\network\admin)
     pl.mpak.orbada.util.TnsNames.applyDefaultTnsAdmin(url, database.getProperties());
-    database.connect();
+    // I26: tunel SSH (ustawienia orbada.ssh.* we wlasnosciach uzytkownika polaczenia); hasla SSH nie zostaja
+    // we wlasnosciach otwartej bazy
+    SshTunnel.Config ssh = SshTunnel.Config.fromProperties(database.getUserProperties());
+    for (String key : database.getUserProperties().stringPropertyNames()) {
+      if (key.startsWith(SshTunnel.prefix)) {
+        database.getUserProperties().remove(key);
+      }
+    }
+    SshTunnel tunnel = null;
+    if (ssh.enabled) {
+      SshTunnel.Endpoint endpoint = SshTunnel.endpoint(url, database.getProperties());
+      tunnel = SshTunnel.open(ssh, ssh.targetHost.isEmpty() ? endpoint.host : ssh.targetHost, endpoint.port,
+        SwingSshPrompter.knownHostsFile(), new SwingSshPrompter());
+      database.setUrl(endpoint.rewrite(tunnel.getLocalPort()));
+      database.getUserProperties().setProperty(SshTunnel.keyOriginalUrl, url);
+      database.setSshTunnel(tunnel);
+    }
+    try {
+      database.connect();
+    } catch (SQLException ex) {
+      database.closeSshTunnel();
+      throw ex;
+    } catch (RuntimeException ex) {
+      database.closeSshTunnel();
+      throw ex;
+    }
     
     if (!testConnection) {
       if (cloneDatabase == null) {

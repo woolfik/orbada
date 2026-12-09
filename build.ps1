@@ -122,15 +122,54 @@ $zamienniki = @(
   # iText 2.1.3 (2008) -> OpenPDF 1.3, fork iText 2.1.7 z pakietem com.lowagie (eksport do PDF), Java 8
   @{ Url = "https://repo1.maven.org/maven2/com/github/librepdf/openpdf/1.3.43/openpdf-1.3.43.jar"
      Sha256 = "fbee3e47ee897e81d4459b26f34d9870155c1a63d8885460a6dab440ebde416f"; Zastepuje = "lib\iText-2.1.3.jar" }
+  # Apache POI 3.x (2010, m.in. CVE-2014-3529/3574, CVE-2017-5644, CVE-2019-12415) -> 5.5.1 (ostatnia linia
+  # dla Javy 8; POI 6 wymaga Javy 17). Inne API komorek - ExportToExcel i ExcelRowSource przepisane
+  @{ Url = "https://repo1.maven.org/maven2/org/apache/poi/poi/5.5.1/poi-5.5.1.jar"
+     Sha256 = "6c52e876ca75775a11b56e4b36a7541f682827f56406725fcd87560b792ee3d8"; Zastepuje = "lib\poi.jar" }
+  @{ Url = "https://repo1.maven.org/maven2/org/apache/poi/poi-ooxml/5.5.1/poi-ooxml-5.5.1.jar"
+     Sha256 = "bd7be2fdfe3fd2c1684fa813351c2798fd636b44f6236e0674500d4f8ff1c2f9"; Zastepuje = "lib\poi-ooxml.jar" }
+  @{ Url = "https://repo1.maven.org/maven2/org/apache/poi/poi-ooxml-lite/5.5.1/poi-ooxml-lite-5.5.1.jar"
+     Sha256 = "e6e37adeb6d6ee8b40ec491ad955d934d8f99827ab050f105b18286e59b1d9e7"; Zastepuje = "lib\poi-ooxml-schemas.jar" }
+  @{ Url = "https://repo1.maven.org/maven2/org/apache/xmlbeans/xmlbeans/5.3.0/xmlbeans-5.3.0.jar"
+     Sha256 = "6cc69da3b4d35b83c5e477cd4daba204e44109833e34af2b9a8a2c8788289917"; Zastepuje = "lib\xmlbeans.jar" }
 )
 foreach ($z in $zamienniki) { $z.Lokalny = Get-Pobrany $z }
-$zastapione = $zamienniki | ForEach-Object { (Join-Path $dist $_.Zastepuje) }
+# Usuwane bez zamiennika: dom4j 1.6 (CVE-2018-1000632, CVE-2020-10683) - uzywal go tylko POI 3.x
+$usuwane = @("lib\dom4j.jar")
+$zastapione = @($zamienniki | ForEach-Object { (Join-Path $dist $_.Zastepuje) }) +
+  @($usuwane | ForEach-Object { (Join-Path $dist $_) })
+
+# Nowe biblioteki Orbady (potrzebne przy kompilacji i w lib\ dystrybucji; startup.jar dodaje lib\ do classpath)
+$noweBiblioteki = @(
+  # I26: tunel SSH - JSch (fork mwiede, utrzymywany; BSD), Java 8+, klucze ed25519 od Javy 15 (Java w paczce: 27)
+  @{ Url = "https://repo1.maven.org/maven2/com/github/mwiede/jsch/2.28.8/jsch-2.28.8.jar"
+     Sha256 = "2afca1357d816028f2ac33f22407d2488a68406682973949cebb1b8ea6688a8b"; Plik = "lib\jsch.jar" }
+  # T7: zaleznosci POI 5.5.1 (wersje z pom POI; opcjonalne - podpisy, PDF/SVG - pominiete)
+  @{ Url = "https://repo1.maven.org/maven2/commons-io/commons-io/2.21.0/commons-io-2.21.0.jar"
+     Sha256 = "7d643a2afea8b058b762aa6fb90e5b256f6c729739f8b3784c3370ddc609e88d"; Plik = "lib\commons-io-2.21.0.jar" }
+  @{ Url = "https://repo1.maven.org/maven2/commons-codec/commons-codec/1.20.0/commons-codec-1.20.0.jar"
+     Sha256 = "6af66595f9f6a7bb58ce66518d6888d40b547c366d2262f06676eee19528ff66"; Plik = "lib\commons-codec-1.20.0.jar" }
+  @{ Url = "https://repo1.maven.org/maven2/org/apache/commons/commons-collections4/4.5.0/commons-collections4-4.5.0.jar"
+     Sha256 = "00f93263c267be201b8ae521b44a7137271b16688435340bf629db1bac0a5845"; Plik = "lib\commons-collections4-4.5.0.jar" }
+  @{ Url = "https://repo1.maven.org/maven2/org/apache/commons/commons-math3/3.6.1/commons-math3-3.6.1.jar"
+     Sha256 = "1e56d7b058d28b65abd256b8458e3885b674c1d588fa43cd7d1cbb9c7ef2b308"; Plik = "lib\commons-math3-3.6.1.jar" }
+  @{ Url = "https://repo1.maven.org/maven2/org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar"
+     Sha256 = "e1522945218456f3649a39bc4afd70ce4bd466221519dba7d378f2141a4642ca"; Plik = "lib\commons-compress-1.28.0.jar" }
+  @{ Url = "https://repo1.maven.org/maven2/com/zaxxer/SparseBitSet/1.3/SparseBitSet-1.3.jar"
+     Sha256 = "f76b85adb0c00721ae267b7cfde4da7f71d3121cc2160c9fc00c0c89f8c53c8a"; Plik = "lib\SparseBitSet-1.3.jar" }
+  @{ Url = "https://repo1.maven.org/maven2/com/github/virtuald/curvesapi/1.08/curvesapi-1.08.jar"
+     Sha256 = "ad95b08b8bbf9d7d17e5e00814898fa23324f32bc5b62f1a37801e6a56ce0079"; Plik = "lib\curvesapi-1.08.jar" }
+  # log4j-api 2 bez implementacji: komunikaty POI wylaczone (log4j 1.2 Orbady to osobny reload4j)
+  @{ Url = "https://repo1.maven.org/maven2/org/apache/logging/log4j/log4j-api/2.24.3/log4j-api-2.24.3.jar"
+     Sha256 = "5b4a0a0cd0e751ded431c162442bdbdd53328d1f8bb2bae5fc1bbeee0f66d80f"; Plik = "lib\log4j-api-2.24.3.jar" }
+)
+foreach ($b in $noweBiblioteki) { $b.Lokalny = Get-Pobrany $b }
 
 # Classpath: biblioteki zewnetrzne i pl.mpak.* z oryginalnej dystrybucji - bez JAR-ow Orbady i bibliotek budowanych ze zrodel
 $libJars = @(Get-ChildItem -Recurse -Filter *.jar "$dist\lib", "$dist\jdbc", "$dist\tools" |
   Where-Object { $_.Name -notlike "orbada-*.jar" -and ($modules.Name -notcontains $_.BaseName) -and
                  ($zastapione -notcontains $_.FullName) } | ForEach-Object { $_.FullName }) +
-  @($zamienniki | ForEach-Object { $_.Lokalny })
+  @($zamienniki | ForEach-Object { $_.Lokalny }) + @($noweBiblioteki | ForEach-Object { $_.Lokalny })
 $libCp = $libJars -join ";"
 
 $javacOpts = @("--release", $Release, "-encoding", "Cp1250", "-nowarn", "-Xlint:-options", "-proc:none")
@@ -152,6 +191,8 @@ foreach ($z in $zamienniki) {
   Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $out $z.Zastepuje)
   Copy-Item $z.Lokalny (Join-Path (Split-Path (Join-Path $out $z.Zastepuje)) (Split-Path -Leaf $z.Url))
 }
+foreach ($u in $usuwane) { Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $out $u) }
+foreach ($b in $noweBiblioteki) { Copy-Item $b.Lokalny (Join-Path $out $b.Plik) }
 $moduleCp = "$work\all;$libCp"
 foreach ($m in $modules) {
   $name = $m.Name

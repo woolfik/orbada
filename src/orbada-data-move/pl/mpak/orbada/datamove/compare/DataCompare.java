@@ -10,10 +10,8 @@ import java.sql.Statement;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.sql.Types;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Calendar;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -24,6 +22,8 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import pl.mpak.orbada.util.SqlLiterals;
 
 /**
  * ORBADA (I2): porownanie danych - wynik zapytania zrodlowego (np. select * from tabela@dblink where ...)
@@ -102,29 +102,12 @@ public class DataCompare {
     public int targetDuplicates;
   }
 
-  /** Cechy bazy potrzebne do literalow i identyfikatorow */
-  public static class Dialect {
-    public String product = "";
-    public String quote = "\"";
-    public boolean upper = true;
-    public boolean lower;
-
-    boolean is(String name) {
-      return product.toLowerCase(Locale.ROOT).contains(name);
-    }
+  /** Cechy bazy potrzebne do literalow i identyfikatorow (wspolne z edycja danych - SqlLiterals) */
+  public static class Dialect extends SqlLiterals.Dialect {
 
     public static Dialect of(Connection conn) throws SQLException {
       Dialect d = new Dialect();
-      DatabaseMetaData md = conn.getMetaData();
-      d.product = md.getDatabaseProductName() == null ? "" : md.getDatabaseProductName();
-      try {
-        String q = md.getIdentifierQuoteString();
-        d.quote = q == null || q.trim().length() == 0 ? "" : q.trim();
-        d.upper = md.storesUpperCaseIdentifiers();
-        d.lower = md.storesLowerCaseIdentifiers();
-      } catch (SQLException ex) {
-        // zostaja domyslne
-      }
+      d.fill(conn);
       return d;
     }
   }
@@ -729,20 +712,7 @@ public class DataCompare {
 
   /** Tekst kanoniczny wartosci - do kluczy mapy i porownania wartosci roznych typow */
   static String canonical(Object v) {
-    if (v == null) {
-      return String.valueOf((char) 0);
-    }
-    if (v instanceof BigDecimal) {
-      BigDecimal d = (BigDecimal) v;
-      return d.signum() == 0 ? "0" : d.stripTrailingZeros().toPlainString();
-    }
-    if (v instanceof byte[]) {
-      return hex((byte[]) v);
-    }
-    if (v instanceof Timestamp) {
-      return timestampText((Timestamp) v);
-    }
-    return v.toString();
+    return SqlLiterals.canonical(v);
   }
 
   static String keyText(Object[] row, int[] keyIndex) {
@@ -837,149 +807,26 @@ public class DataCompare {
     }
   }
 
-  private static final Pattern PLAIN_ID = Pattern.compile("[A-Za-z_][A-Za-z0-9_$#]*");
-
   /** Nazwa kolumny - w cudzyslowie, gdy nie jest zwyklym identyfikatorem w wielkosci liter bazy */
   public static String identifier(Dialect d, String name) {
-    boolean plain = PLAIN_ID.matcher(name).matches()
-      && !(d.upper && !name.equals(name.toUpperCase(Locale.ROOT)))
-      && !(d.lower && !name.equals(name.toLowerCase(Locale.ROOT)));
-    if (plain || d.quote.length() == 0) {
-      return name;
-    }
-    String close = d.quote.equals("[") ? "]" : d.quote;
-    return d.quote + name.replace(close, close + close) + close;
+    return SqlLiterals.identifier(d, name);
   }
 
   /** Literal SQL wartosci dla danej bazy */
   public static String literal(Dialect d, Column column, Object v) {
-    if (v == null) {
-      return "NULL";
-    }
-    if (v instanceof BigDecimal) {
-      return canonical(v);
-    }
-    if (v instanceof Boolean) {
-      return ((Boolean) v).booleanValue() ? "TRUE" : "FALSE";
-    }
-    if (v instanceof Timestamp) {
-      Timestamp t = (Timestamp) v;
-      boolean dateOnly = column != null && column.type == Types.DATE && midnight(t);
-      String text = dateOnly ? new SimpleDateFormat("yyyy-MM-dd").format(t) : timestampText(t);
-      return typed(d, dateOnly ? "DATE" : "TIMESTAMP", text);
-    }
-    if (v instanceof Time) {
-      return typed(d, "TIME", new SimpleDateFormat("HH:mm:ss").format((Time) v));
-    }
-    if (v instanceof byte[]) {
-      String h = hex((byte[]) v);
-      if (d.is("oracle")) {
-        return "HEXTORAW('" + h + "')";
-      }
-      if (d.is("postgres")) {
-        return "decode('" + h + "', 'hex')";
-      }
-      if (d.is("microsoft")) {
-        return "0x" + h;
-      }
-      return "X'" + h + "'";
-    }
-    String text = v.toString();
-    if (d.is("oracle") && column != null && isFloat(column.type)) {
-      // NaN / nieskonczonosc z BINARY_DOUBLE / BINARY_FLOAT (read() zwraca je jako tekst; BINARY_FLOAT to typ 100)
-      String prefix = column.type == 100 || "BINARY_FLOAT".equalsIgnoreCase(column.typeName) ? "BINARY_FLOAT_" : "BINARY_DOUBLE_";
-      if (text.equals("NaN")) {
-        return prefix + "NAN";
-      }
-      if (text.equals("Infinity")) {
-        return prefix + "INFINITY";
-      }
-      if (text.equals("-Infinity")) {
-        return "-" + prefix + "INFINITY";
-      }
-    }
-    return string(d, text);
+    return SqlLiterals.literal(d, column == null ? Types.OTHER : column.type, column == null ? null : column.typeName, v);
   }
 
-  private static boolean isFloat(int type) {
-    return type == Types.FLOAT || type == Types.DOUBLE || type == Types.REAL || type == 100 || type == 101;
-  }
-
-  private static String typed(Dialect d, String type, String text) {
-    if (d.is("derby")) {
-      return type + "('" + text + "')";
-    }
-    if (d.is("sqlite") || d.is("microsoft")) {
-      return "'" + text + "'";
-    }
-    return type + " '" + text + "'";
-  }
-
-  /** Literal tekstowy; w Oracle dlugie teksty dzielone na to_clob(...) || ... (literal ma limit 4000 bajtow) */
   static String string(Dialect d, String s) {
-    boolean mysql = d.is("mysql") || d.is("mariadb");
-    if (d.is("oracle") && s.length() > 1000) {
-      StringBuilder sb = new StringBuilder();
-      int i = 0;
-      while (i < s.length()) {
-        int end = Math.min(s.length(), i + 1000);
-        // nie rozcinamy pary surogatow
-        if (end < s.length() && Character.isHighSurrogate(s.charAt(end - 1))) {
-          end--;
-        }
-        sb.append(i > 0 ? " || " : "").append("to_clob(").append(quoteText(s.substring(i, end), false)).append(')');
-        i = end;
-      }
-      return sb.toString();
-    }
-    return quoteText(s, mysql);
+    return SqlLiterals.string(d, s);
   }
 
-  private static String quoteText(String s, boolean backslash) {
-    StringBuilder sb = new StringBuilder(s.length() + 2);
-    sb.append('\'');
-    for (int i = 0; i < s.length(); i++) {
-      char ch = s.charAt(i);
-      if (ch == '\'') {
-        sb.append("''");
-      } else if (ch == '\\' && backslash) {
-        sb.append("\\\\");
-      } else {
-        sb.append(ch);
-      }
-    }
-    return sb.append('\'').toString();
-  }
-
-  private static boolean midnight(Timestamp t) {
-    Calendar c = Calendar.getInstance();
-    c.setTime(t);
-    return c.get(Calendar.HOUR_OF_DAY) == 0 && c.get(Calendar.MINUTE) == 0 && c.get(Calendar.SECOND) == 0
-      && t.getNanos() == 0;
-  }
-
-  /** yyyy-MM-dd HH:mm:ss[.fffffffff] bez zer na koncu ulamka */
   static String timestampText(Timestamp t) {
-    String s = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(t);
-    int nanos = t.getNanos();
-    if (nanos == 0) {
-      return s;
-    }
-    String f = String.valueOf(1000000000 + nanos).substring(1);
-    int n = f.length();
-    while (n > 0 && f.charAt(n - 1) == '0') {
-      n--;
-    }
-    return s + "." + f.substring(0, n);
+    return SqlLiterals.timestampText(t);
   }
 
   static String hex(byte[] b) {
-    char[] digits = "0123456789ABCDEF".toCharArray();
-    StringBuilder sb = new StringBuilder(b.length * 2);
-    for (byte x : b) {
-      sb.append(digits[(x >> 4) & 15]).append(digits[x & 15]);
-    }
-    return sb.toString();
+    return SqlLiterals.hex(b);
   }
 
   /** Krotki tekst wartosci do listy roznic */

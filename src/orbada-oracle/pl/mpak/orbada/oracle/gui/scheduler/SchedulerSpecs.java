@@ -90,8 +90,9 @@ final class SchedulerSpecs {
             + "  from all_scheduler_chain_steps where owner = :OWNER and chain_name = :NAME order by step_name"),
           det("rules", "select rule_name, condition, action, comments\n"
             + "  from all_scheduler_chain_rules where owner = :OWNER and chain_name = :NAME order by rule_name"),
-          det("running", "select job_name, job_subname, step_name, state, error_code, start_date, end_date, duration\n"
-            + "  from all_scheduler_running_chains where owner = :OWNER and chain_name = :NAME order by job_name, step_name"),
+          // owner to wlasciciel joba - chain moze uruchamiac job z innego schematu
+          det("running", "select owner, job_name, job_subname, step_name, state, error_code, start_date, end_date, duration\n"
+            + "  from all_scheduler_running_chains where chain_owner = :OWNER and chain_name = :NAME order by owner, job_name, step_name"),
           det("used-by-jobs", "select owner, job_name, enabled, state, next_run_date from all_scheduler_jobs\n"
             // job_action to tekst wpisany przy tworzeniu joba - porownanie bez wielkosci liter po obu stronach
             + " where job_type = 'CHAIN' and upper(job_action) in (upper(:NAME), upper(:OWNER) || '.' || upper(:NAME),\n"

@@ -41,7 +41,13 @@ public class Main {
     // na stara zostalyby obok nowych i te same klasy bylyby na classpath dwa razy
     "log4j-1.2.15.jar",
     "bsh-2.0b4.jar",
-    "iText-2.1.3.jar"
+    "iText-2.1.3.jar",
+    // ORBADA 1.3.12: POI 3.x -> 5.5.1 (nowe nazwy z wersja), dom4j uzywal tylko stary POI (ROADMAP T7)
+    "poi.jar",
+    "poi-ooxml.jar",
+    "poi-ooxml-schemas.jar",
+    "xmlbeans.jar",
+    "dom4j.jar"
   };
   
   private static void searchLibPath(StartupClassLoader classLoader, String path) {
@@ -88,6 +94,14 @@ public class Main {
    * @param args the command line arguments
    */
   public static void main(String[] args) {
+    // POI 5 loguje przez log4j-api 2 bez implementacji (Orbada uzywa log4j 1.2 / reload4j) - bez tego
+    // przy pierwszym eksporcie/imporcie Excela na konsoli "ERROR Log4j API could not find a logging provider"
+    if (System.getProperty("log4j2.loggerContextFactory") == null) {
+      System.setProperty("log4j2.loggerContextFactory", "org.apache.logging.log4j.simple.SimpleLoggerContextFactory");
+      if (System.getProperty("org.apache.logging.log4j.simplelog.level") == null) {
+        System.setProperty("org.apache.logging.log4j.simplelog.level", "OFF");
+      }
+    }
     if (ClassLoader.getSystemClassLoader() instanceof StartupClassLoader) {
       classLoader = (StartupClassLoader)ClassLoader.getSystemClassLoader();
     }

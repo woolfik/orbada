@@ -9,32 +9,22 @@ import java.awt.FlowLayout;
 import java.io.Closeable;
 import java.io.IOException;
 import java.sql.SQLException;
-import java.sql.Time;
-import java.sql.Timestamp;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Date;
 import java.util.EventObject;
 import java.util.HashMap;
 import java.util.concurrent.Callable;
-import javax.swing.DefaultCellEditor;
 import javax.swing.JPanel;
-import javax.swing.JTextField;
-import javax.swing.event.ListSelectionEvent;
-import javax.swing.event.ListSelectionListener;
 import javax.swing.table.TableColumn;
 import javax.swing.table.TableColumnModel;
 import pl.mpak.orbada.gui.cm.ComponentActionsAction;
+import pl.mpak.orbada.gui.comps.table.TableEditor;
 import pl.mpak.orbada.plugins.ISettings;
-import pl.mpak.orbada.plugins.providers.DatabaseInfoProvider;
 import pl.mpak.orbada.universal.OrbadaUniversalPlugin;
 import pl.mpak.orbada.universal.services.UniversalSettingsProvider;
 import pl.mpak.sky.gui.mr.ModalResult;
 import pl.mpak.sky.gui.swing.MessageBox;
 import pl.mpak.sky.gui.swing.SwingUtil;
 import pl.mpak.usedb.UseDBException;
-import pl.mpak.usedb.br.QueryBufferedRecord;
-import pl.mpak.usedb.core.CacheRecord;
 import pl.mpak.usedb.core.Database;
 import pl.mpak.usedb.core.DefaultQueryListener;
 import pl.mpak.usedb.core.ParametrizedCommand;
@@ -42,13 +32,10 @@ import pl.mpak.usedb.core.Query;
 import pl.mpak.usedb.gui.swing.QueryTableColumnModel;
 import pl.mpak.usedb.gui.swing.QueryTableModel;
 import pl.mpak.usedb.gui.swing.QueryTableStatusBar;
-import pl.mpak.usedb.util.JdbcUtil;
 import pl.mpak.usedb.util.SQLUtil;
-import pl.mpak.usedb.util.SqlTableName;
 import pl.mpak.util.ExceptionUtil;
 import pl.mpak.util.StringManager;
 import pl.mpak.util.StringManagerFactory;
-import pl.mpak.util.StringTokenizer;
 import pl.mpak.util.variant.VariantException;
 
 /**
@@ -62,15 +49,8 @@ public class SqlQueryResultPanel extends javax.swing.JPanel implements Closeable
   private final static ArrayList<ArrayList<String>> storedColumnList = new ArrayList<ArrayList<String>>();
 
   private SqlQueryPanelView ownerPanel;
-  private String catalogName;
-  private String schemaName;
-  private String tableName;
-  private ArrayList<String> primaryKeyColumns;
-  private int lastRowIndex = -1;
-  private CacheRecord lastRecord = null;
-  private QueryBufferedRecord updateRecord;
-  private boolean insertRecord = false;
-  private DatabaseInfoProvider infoService;
+  /** F16: edycja wyniku (select z jednej tabeli) z nawigatorem i skryptem zmian */
+  private TableEditor tableEditor;
   private JPanel editPanel;
   private ISettings settings;
 
@@ -79,19 +59,12 @@ public class SqlQueryResultPanel extends javax.swing.JPanel implements Closeable
    */
   public SqlQueryResultPanel(SqlQueryPanelView ownerPanel) {
     this.ownerPanel = ownerPanel;
-    primaryKeyColumns = new ArrayList<String>();
     settings = ownerPanel.getApplication().getSettings(UniversalSettingsProvider.settingsName);
     initComponents();
     init();
   }
 
   private void init() {
-    dataTable.setDefaultEditor(Boolean.class, new DefaultCellEditor(new JTextField()));
-    dataTable.setDefaultEditor(String.class, new DefaultCellEditor(new JTextField()));
-    dataTable.setDefaultEditor(Number.class, new DefaultCellEditor(new JTextField()));
-    dataTable.setDefaultEditor(Date.class, new DefaultCellEditor(new JTextField()));
-    dataTable.setDefaultEditor(Time.class, new DefaultCellEditor(new JTextField()));
-    dataTable.setDefaultEditor(Timestamp.class, new DefaultCellEditor(new JTextField()));
     getQuery().setDatabase(ownerPanel.getDatabase());
     getQuery().addQueryListener(new DefaultQueryListener() {
       @Override
@@ -115,24 +88,10 @@ public class SqlQueryResultPanel extends javax.swing.JPanel implements Closeable
         cmRecordCount.setEnabled(false);
       }
     });
-    dataTable.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
-      public void valueChanged(ListSelectionEvent e) {
-        if (getQuery().isActive() && dataTable.getSelectedRow() >= 0 && ((QueryTableModel) dataTable.getModel()).isEditable()) {
-          cmApplyRecord.performe();
-          try {
-            lastRowIndex = dataTable.getSelectedRow();
-            lastRecord = getQuery().getRecord(lastRowIndex);
-            updateRecord.updateFrom(getQuery());
-          } catch (Exception ex) {
-            ExceptionUtil.processException(ex);
-          }
-        }
-      }
-    });
+    tableEditor = new TableEditor(this, dataTable);
+    tableEditor.addEditButton(buttonEditData);
     initEditPanel();
 
-    SwingUtil.addAction(dataTable, cmInsertRecord);
-    SwingUtil.addAction(dataTable, cmDeleteRecord);
     new ComponentActionsAction(getDatabase(), dataTable, buttonActions, menuActions, "orbada-universal-sql-result-content-actions");
     java.awt.EventQueue.invokeLater(new Runnable() {
       public void run() {
@@ -146,11 +105,7 @@ public class SqlQueryResultPanel extends javax.swing.JPanel implements Closeable
     editPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 1, 0));
     //editPanel.setBorder(statusBar.getPanel(QueryTableStatusBar.PANEL_REC_NO).getBorder());
     statusBar.addBefore(statusBar.getPanel(QueryTableStatusBar.PANEL_REC_NO), editPanel);
-    editPanel.add(buttonInsertRecord);
-    editPanel.add(buttonApplyRecord);
-    editPanel.add(buttonRollbackRecord);
-    editPanel.add(buttonDeleteRecord);
-    editPanel.setVisible(false);
+    tableEditor.addButtons(editPanel, false, new java.awt.Dimension(20, 16));
   }
 
   public Query getQuery() {
@@ -247,16 +202,8 @@ public class SqlQueryResultPanel extends javax.swing.JPanel implements Closeable
   public boolean openQuery(String sqlText) throws Exception {
     final boolean storingColumnListPosition = settings.getValue(UniversalSettingsProvider.setStoringColumnListPosition, UniversalSettingsProvider.default_setStoringColumnListPosition);
     ownerPanel.setTabTooltip(this, null);
-    ((QueryTableModel) dataTable.getModel()).setEditable(false);
-    lastRecord = null;
-    lastRowIndex = -1;
-    buttonEditData.setSelected(false);
+    tableEditor.setSqlText(sqlText);
     cmEditData.setEnabled(false);
-    cmDeleteRecord.setEnabled(false);
-    cmInsertRecord.setEnabled(false);
-    cmApplyRecord.setEnabled(false);
-    cmRollbackRecord.setEnabled(false);
-    editPanel.setVisible(false);
     if (getQuery().isActive() && storingColumnListPosition) {
       storeColumnPositions();
     }
@@ -290,135 +237,24 @@ public class SqlQueryResultPanel extends javax.swing.JPanel implements Closeable
       SwingUtil.invokeAndWait(new Callable<Object>() {
         public Object call() throws Exception {
           dataTable.changeSelection(0, 0, false, false);
-          lastRowIndex = dataTable.getSelectedRow();
           return null;
         }
       });
-      lastRecord = getQuery().getRecord(lastRowIndex);
     }
   }
 
   public void closeQuery() {
-    updateRecord = null;
-    buttonEditData.setSelected(false);
+    tableEditor.resetState();
     cmEditData.setEnabled(false);
-    cmDeleteRecord.setEnabled(false);
-    cmInsertRecord.setEnabled(false);
-    cmApplyRecord.setEnabled(false);
-    cmRollbackRecord.setEnabled(false);
-    editPanel.setVisible(false);
-    ((QueryTableModel) dataTable.getModel()).setEditable(false);
     getQuery().close();
     cmEditData.setTooltip(stringManager.getString("cmEditData-hint-on"));
-    lastRecord = null;
-    lastRowIndex = -1;
   }
 
   public void close() throws IOException {
     setVisible(false);
+    tableEditor.resetState();
     getQuery().close();
     ownerPanel = null;
-  }
-
-  private void checkSqlForEdit(String sqlCode) {
-    infoService = null;
-    DatabaseInfoProvider[] dips = ownerPanel.getApplication().getServiceArray(DatabaseInfoProvider.class);
-    if (dips != null && dips.length > 0) {
-      for (DatabaseInfoProvider dip : dips) {
-        if (dip.isForDatabase(getDatabase())) {
-          infoService = dip;
-          break;
-        }
-      }
-    }
-    
-    String error = "";
-    boolean okay = false;
-
-    StringTokenizer st = new StringTokenizer(sqlCode, ",", " \n\r\t");
-    while (st.hasMoreTokens()) {
-      String token = st.nextToken();
-      if ("from".equalsIgnoreCase(token)) {
-        if (st.hasMoreTokens()) {
-          token = st.nextToken();
-          if (token.length() > 0 && token.charAt(0) != '(') {
-            SqlTableName name = SQLUtil.parseSqlTableName(token);
-            catalogName = name.getCatalogName();
-            schemaName = name.getSchemaName();
-            tableName = name.getTableName();
-            okay = true;
-          } else {
-            error = error + stringManager.getString("cmEditData-hint-error-no-subq");
-            break;
-          }
-          if (st.hasMoreTokens()) {
-            token = st.nextToken();
-            if ("as".equalsIgnoreCase(token)) {
-              token = st.nextToken();
-              if (st.hasMoreTokens()) {
-                token = st.nextToken();
-              }
-            } else if (!",".equals(token) && !"left".equalsIgnoreCase(token) && !"right".equalsIgnoreCase(token) && !"outer".equalsIgnoreCase(token) && !"inner".equalsIgnoreCase(token) && st.hasMoreTokens()) {
-              token = st.nextToken();
-            }
-            if (",".equals(token) || "left".equalsIgnoreCase(token) || "right".equalsIgnoreCase(token) || "outer".equalsIgnoreCase(token) || "inner".equalsIgnoreCase(token)) {
-              error = error + stringManager.getString("cmEditData-hint-error-one-table");
-              okay = false;
-            }
-            else {
-              okay = true;
-            }
-          }
-        }
-        break;
-      }
-    }
-
-    if (!okay) {
-      cmEditData.setEnabled(false);
-      cmEditData.setTooltip("<html>" +stringManager.getString("cmEditData-hint-error") +"<br>" + error);
-    } else {
-      if (setTableEditable()) {
-        cmEditData.setTooltip("<html>" +String.format(stringManager.getString("cmEditData-hint-on-edit-data"), new Object[] {getDatabase().quoteName(catalogName, schemaName, tableName)}));
-        cmEditData.setEnabled(true);
-      }
-      else {
-        cmEditData.setEnabled(false);
-      }
-    }
-  }
-
-  private boolean setTableEditable() {
-    primaryKeyColumns.clear();
-    if (infoService != null) {
-      String[] fields = infoService.getUniqueIdentFields(getDatabase(), catalogName, schemaName, tableName);
-      if (fields != null) {
-        primaryKeyColumns.addAll(Arrays.asList(fields));
-      }
-    }
-    else {
-      String[] fields = JdbcUtil.getPrimaryKeyFields(getDatabase(), catalogName, schemaName, tableName);
-      if (fields != null) {
-        primaryKeyColumns.addAll(Arrays.asList(fields));
-      }
-    }
-    if (primaryKeyColumns.isEmpty()) {
-      cmEditData.setTooltip(
-        stringManager.getString("cmEditData-hint-primary-key") +"<br>" +
-        getDatabase().quoteName(catalogName, schemaName, tableName) + " " + Arrays.toString(primaryKeyColumns.toArray()));
-      return false;
-    }
-    else {
-      for (String field : primaryKeyColumns) {
-        if (getQuery().findFieldByName(field) == null) {
-          cmEditData.setTooltip(
-            stringManager.getString("cmEditData-hint-pk-column") +"<br>" +
-            getDatabase().quoteName(catalogName, schemaName, tableName) + " " + Arrays.toString(primaryKeyColumns.toArray()));
-          return false;
-        }
-      }
-    }
-    return true;
   }
 
   /** This method is called from within the constructor to
@@ -616,111 +452,23 @@ private void cmStopExecutingActionPerformed(java.awt.event.ActionEvent evt) {//G
 }//GEN-LAST:event_cmStopExecutingActionPerformed
 
 private void cmEditDataActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmEditDataActionPerformed
-  if (!buttonEditData.isSelected()) {
-    checkSqlForEdit(getQuery().getSqlText());
-    if (!cmEditData.isEnabled()) {
-      return;
-    }
-  }
-  try {
-    updateRecord = new QueryBufferedRecord(
-      getDatabase().quoteName(catalogName, schemaName, tableName),
-      primaryKeyColumns.toArray(new String[primaryKeyColumns.size()]),
-      getQuery());
-    lastRowIndex = dataTable.getSelectedRow();
-    if (lastRowIndex != -1) {
-      lastRecord = getQuery().getRecord(lastRowIndex);
-      updateRecord.updateFrom(getQuery());
-    }
-    buttonEditData.setSelected(!buttonEditData.isSelected());
-    ((QueryTableModel)dataTable.getModel()).setEditable(buttonEditData.isSelected());
-    cmDeleteRecord.setEnabled(buttonEditData.isSelected());
-    cmInsertRecord.setEnabled(buttonEditData.isSelected());
-    cmApplyRecord.setEnabled(buttonEditData.isSelected());
-    cmRollbackRecord.setEnabled(buttonEditData.isSelected());
-    editPanel.setVisible(buttonEditData.isSelected());
-  } catch (Exception ex) {
-    MessageBox.show(this, stringManager.getString("error"), ex.getMessage(), ModalResult.OK, MessageBox.ERROR);
-  }
+  tableEditor.setEditing(!tableEditor.isEditing());
 }//GEN-LAST:event_cmEditDataActionPerformed
 
 private void cmApplyRecordActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmApplyRecordActionPerformed
-  try {
-    if (lastRecord != null && lastRecord.isChanged()) {
-      getQuery().getRecord(lastRecord.getIndex());
-      updateRecord.updateValues(getQuery());
-      if (insertRecord) {
-        updateRecord.applyInsert();
-      }
-      else {
-        updateRecord.applyUpdate();
-      }
-      getQuery().update(lastRecord);
-      insertRecord = false;
-    }
-
-  } catch (Exception ex) {
-    ExceptionUtil.processException(ex);
-    MessageBox.show(SqlQueryResultPanel.this, stringManager.getString("error"), ex.getMessage(), ModalResult.OK, MessageBox.ERROR);
-  }
+  tableEditor.post();
 }//GEN-LAST:event_cmApplyRecordActionPerformed
 
 private void cmDeleteRecordActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmDeleteRecordActionPerformed
-  if (dataTable.getSelectedRow() != -1) {
-    try {
-      CacheRecord record = getQuery().getRecord(dataTable.getSelectedRow());
-      updateRecord.updateFrom(getQuery());
-      updateRecord.applyDelete();
-      getQuery().delete(record);
-      java.awt.EventQueue.invokeLater(new Runnable() {
-        public void run() {
-          lastRowIndex = dataTable.getSelectedRow();
-          if (lastRowIndex != -1) {
-            try {
-              lastRecord = getQuery().getRecord(lastRowIndex);
-              updateRecord.updateFrom(getQuery());
-            } catch (Exception ex) {
-              ExceptionUtil.processException(ex);
-            }
-          }
-        }
-      });
-    } catch (Exception ex) {
-      ExceptionUtil.processException(ex);
-      MessageBox.show(SqlQueryResultPanel.this, stringManager.getString("error"), ex.getMessage(), ModalResult.OK, MessageBox.ERROR);
-    }
-  }
+  tableEditor.delete();
 }//GEN-LAST:event_cmDeleteRecordActionPerformed
 
 private void cmRollbackRecordActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmRollbackRecordActionPerformed
-  try {
-    if (lastRecord != null && lastRecord.isChanged()) {
-      getQuery().getRecord(lastRecord.getIndex());
-      updateRecord.cancelUpdates();
-      lastRecord.cancelUpdates();
-      dataTable.repaint();
-    }
-  } catch (Exception ex) {
-    ExceptionUtil.processException(ex);
-    MessageBox.show(SqlQueryResultPanel.this, stringManager.getString("error"), ex.getMessage(), ModalResult.OK, MessageBox.ERROR);
-  }
+  tableEditor.cancel();
 }//GEN-LAST:event_cmRollbackRecordActionPerformed
 
 private void cmInsertRecordActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmInsertRecordActionPerformed
-  try {
-    lastRecord = new CacheRecord();
-    for (int i=0; i<getQuery().getFieldCount(); i++) {
-      lastRecord.add();
-    }
-    getQuery().append(lastRecord);
-    lastRowIndex = lastRecord.getIndex();
-    dataTable.changeSelection(lastRowIndex, dataTable.getSelectedColumn(), false, false);
-    updateRecord.updateFrom(getQuery());
-    insertRecord = true;
-  } catch (Exception ex) {
-    ExceptionUtil.processException(ex);
-    MessageBox.show(SqlQueryResultPanel.this, stringManager.getString("error"), ex.getMessage(), ModalResult.OK, MessageBox.ERROR);
-  }
+  tableEditor.insert();
 }//GEN-LAST:event_cmInsertRecordActionPerformed
 
 private void cmRecordCountActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_cmRecordCountActionPerformed

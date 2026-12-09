@@ -67,8 +67,8 @@ public class ExportToExcel extends ExportTableActionProvider {
   }
 
   private void exportTable(JTable table) {
+    Workbook wb = null;
     try {
-      Workbook wb = null;
       String ext = FileUtil.fileExtension(fileName);
       if ("xls".equalsIgnoreCase(ext)) {
         wb = new HSSFWorkbook();
@@ -79,10 +79,10 @@ public class ExportToExcel extends ExportTableActionProvider {
       Sheet s = wb.createSheet();
       wb.setSheetName(0, "Orbada Export");
 
+      // POI 5: typ komorki wynika z ustawionej wartosci (setCellType i stale CELL_TYPE_* usuniete)
       Row row = s.createRow(0);
       for (int c = 0; c < table.getColumnCount(); c++) {
-        Cell cell = row.createCell((short) c);
-        cell.setCellType(Cell.CELL_TYPE_STRING);
+        Cell cell = row.createCell(c);
         cell.setCellValue(new String(table.getColumnModel().getColumn(c).getHeaderValue().toString().getBytes(), charset));
       }
       for (int r = 0; r < table.getRowCount(); r++) {
@@ -97,10 +97,14 @@ public class ExportToExcel extends ExportTableActionProvider {
             v = new Variant(o);
           }
           if (v.isNullValue()) {
-            Cell cell = trow.createCell((short) c);
-            cell.setCellType(Cell.CELL_TYPE_BLANK);
-            cell.setCellValue(new String(nullDataValue.getBytes(), charset));
-          } 
+            Cell cell = trow.createCell(c);
+            if (nullDataValue != null && nullDataValue.length() > 0) {
+              cell.setCellValue(new String(nullDataValue.getBytes(), charset));
+            }
+            else {
+              cell.setBlank();
+            }
+          }
           else if (v.getValueType() == VariantType.varBigDecimal ||
                    v.getValueType() == VariantType.varBigInteger ||
                    v.getValueType() == VariantType.varByte ||
@@ -108,23 +112,33 @@ public class ExportToExcel extends ExportTableActionProvider {
                    v.getValueType() == VariantType.varFloat ||
                    v.getValueType() == VariantType.varInteger ||
                    v.getValueType() == VariantType.varLong) {
-            Cell cell = trow.createCell((short) c);
-            cell.setCellType(Cell.CELL_TYPE_NUMERIC);
+            Cell cell = trow.createCell(c);
             cell.setCellValue(v.getDouble());
           }
           else {
-            Cell cell = trow.createCell((short) c);
-            cell.setCellType(Cell.CELL_TYPE_STRING);
+            Cell cell = trow.createCell(c);
             cell.setCellValue(new String(v.toString().getBytes(), charset));
           }
         }
       }
       FileOutputStream fileOut = new FileOutputStream(fileName);
-      wb.write(fileOut);
-      fileOut.close();
+      try {
+        wb.write(fileOut);
+      } finally {
+        fileOut.close();
+      }
     } catch (Exception ex) {
       ExceptionUtil.processException(ex);
       MessageBox.show((Frame) null, stringManager.getString("error"), ex.getMessage(), ModalResult.OK);
+    } finally {
+      if (wb != null) {
+        try {
+          // SXSSF (POI 5.5): close() usuwa tez pliki tymczasowe z wierszami
+          wb.close();
+        } catch (Exception ex) {
+          ExceptionUtil.processException(ex);
+        }
+      }
     }
   }
 

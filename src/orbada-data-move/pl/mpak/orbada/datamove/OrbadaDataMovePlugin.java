@@ -8,6 +8,7 @@ import pl.mpak.orbada.datamove.services.ExportMoveDataService;
 import pl.mpak.orbada.datamove.services.QueryCreateTableService;
 import pl.mpak.orbada.datamove.services.SchemaCompareProvider;
 import pl.mpak.orbada.datamove.services.SchemaDocProvider;
+import pl.mpak.orbada.datamove.services.ErDiagramProvider;
 import pl.mpak.orbada.plugins.OrbadaPlugin;
 import pl.mpak.orbada.plugins.queue.PluginMessage;
 import pl.mpak.util.id.VersionID;
@@ -164,7 +165,8 @@ public class OrbadaDataMovePlugin extends OrbadaPlugin {
       QueryCreateTableService.class,
       DataCompareProvider.class,
       SchemaCompareProvider.class,
-      SchemaDocProvider.class
+      SchemaDocProvider.class,
+      ErDiagramProvider.class
     };
   }
 

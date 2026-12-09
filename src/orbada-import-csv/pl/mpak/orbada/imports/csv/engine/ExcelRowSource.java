@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.CellValue;
 import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.FormulaEvaluator;
@@ -43,6 +44,17 @@ public class ExcelRowSource implements RowSource {
    */
   public ExcelRowSource(File file, String sheetName, boolean trimWhitespace, boolean skipEmptyRows) throws IOException {
     Workbook wb = open(file);
+    try {
+      rows = new ArrayList<String[]>();
+      columnCount = read(wb, sheetName, trimWhitespace, skipEmptyRows, rows);
+    } finally {
+      wb.close();
+    }
+  }
+
+  /** Wiersze arkusza do listy; wynik - liczba kolumn */
+  private static int read(Workbook wb, String sheetName, boolean trimWhitespace, boolean skipEmptyRows,
+                          List<String[]> rows) throws IOException {
     Sheet sheet = null;
     if (sheetName != null && sheetName.length() > 0) {
       sheet = wb.getSheet(sheetName);
@@ -53,7 +65,6 @@ public class ExcelRowSource implements RowSource {
     else if (wb.getNumberOfSheets() > 0) {
       sheet = wb.getSheetAt(0);
     }
-    rows = new ArrayList<String[]>();
     int max = 0;
     FormulaEvaluator evaluator = wb.getCreationHelper().createFormulaEvaluator();
     if (sheet != null) {
@@ -81,10 +92,10 @@ public class ExcelRowSource implements RowSource {
         rows.add(values);
       }
     }
-    columnCount = max;
     for (int i = 0; i < rows.size(); i++) {
       rows.set(i, pad(rows.get(i), max));
     }
+    return max;
   }
 
   /** Czy plik jest arkuszem Excela (po rozszerzeniu). */
@@ -99,11 +110,15 @@ public class ExcelRowSource implements RowSource {
   /** Nazwy arkuszy skoroszytu. */
   public static String[] sheetNames(File file) throws IOException {
     Workbook wb = open(file);
-    String[] names = new String[wb.getNumberOfSheets()];
-    for (int i = 0; i < names.length; i++) {
-      names[i] = wb.getSheetName(i);
+    try {
+      String[] names = new String[wb.getNumberOfSheets()];
+      for (int i = 0; i < names.length; i++) {
+        names[i] = wb.getSheetName(i);
+      }
+      return names;
+    } finally {
+      wb.close();
     }
-    return names;
   }
 
   private static Workbook open(File file) throws IOException {
@@ -151,8 +166,8 @@ public class ExcelRowSource implements RowSource {
     if (cell == null) {
       return "";
     }
-    int type = cell.getCellType();
-    if (type == Cell.CELL_TYPE_FORMULA) {
+    CellType type = cell.getCellType();
+    if (type == CellType.FORMULA) {
       CellValue value = null;
       if (evaluator != null) {
         try {
@@ -163,14 +178,14 @@ public class ExcelRowSource implements RowSource {
       }
       if (value != null) {
         switch (value.getCellType()) {
-          case Cell.CELL_TYPE_NUMERIC:
+          case NUMERIC:
             if (DateUtil.isCellDateFormatted(cell)) {
               return dateText(DateUtil.getJavaDate(value.getNumberValue()));
             }
             return numberText(value.getNumberValue());
-          case Cell.CELL_TYPE_STRING:
+          case STRING:
             return text(value.getStringValue(), trim);
-          case Cell.CELL_TYPE_BOOLEAN:
+          case BOOLEAN:
             return value.getBooleanValue() ? "true" : "false";
           default:
             return "";
@@ -179,14 +194,14 @@ public class ExcelRowSource implements RowSource {
       type = cell.getCachedFormulaResultType();
     }
     switch (type) {
-      case Cell.CELL_TYPE_NUMERIC:
+      case NUMERIC:
         if (DateUtil.isCellDateFormatted(cell)) {
           return dateText(cell.getDateCellValue());
         }
         return numberText(cell.getNumericCellValue());
-      case Cell.CELL_TYPE_STRING:
+      case STRING:
         return text(cell.getRichStringCellValue().getString(), trim);
-      case Cell.CELL_TYPE_BOOLEAN:
+      case BOOLEAN:
         return cell.getBooleanCellValue() ? "true" : "false";
       default:
         return "";

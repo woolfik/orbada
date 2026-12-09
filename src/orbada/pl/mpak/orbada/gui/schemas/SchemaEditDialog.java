@@ -11,6 +11,7 @@ import java.sql.DriverPropertyInfo;
 import java.util.ArrayList;
 import java.util.Properties;
 import pl.mpak.orbada.util.OracleConnect;
+import pl.mpak.orbada.util.SshTunnel;
 import pl.mpak.orbada.util.TnsNames;
 import javax.swing.AbstractButton;
 import javax.swing.ImageIcon;
@@ -18,6 +19,7 @@ import javax.swing.JComponent;
 import pl.mpak.orbada.Consts;
 import pl.mpak.orbada.core.Application;
 import pl.mpak.orbada.db.ConnectionFactory;
+import pl.mpak.orbada.db.SwingSshPrompter;
 import pl.mpak.orbada.db.Driver;
 import pl.mpak.orbada.db.DriverClassLoaderManager;
 import pl.mpak.orbada.db.InternalDatabase;
@@ -69,6 +71,8 @@ public class SchemaEditDialog extends javax.swing.JDialog {
   private javax.swing.JPanel panelDatabase;
   private javax.swing.JPanel panelDriverCards;
   private OracleConnectionPanel oraclePanel;
+  /** I26: zakladka SSH */
+  private SshTunnelPanel sshPanel;
   private boolean oracleMode;
   private boolean initializing = true;
   private String lastSyncedProperties;
@@ -197,6 +201,18 @@ public class SchemaEditDialog extends javax.swing.JDialog {
 
     initGeneralPanel();
     schemaLink.updateComponents(schema);
+    // I26: ustawienia tunelu SSH (orbada.ssh.* we wlasnosciach uzytkownika) w zakladce SSH - pole tekstowe
+    // "Inne parametry" pokazuje pozostale wlasnosci, bez hasel SSH
+    sshPanel = new SshTunnelPanel();
+    String userProperties = textUserProperties.getText();
+    sshPanel.setConfig(SshTunnel.Config.fromText(userProperties));
+    textUserProperties.setText(SshTunnel.stripText(userProperties));
+    tabbetSettings.insertTab(stringManager.getString("SshTunnelPanel-tab"), null, sshPanel, null, 1);
+    sshPanel.getTestButton().addActionListener(new java.awt.event.ActionListener() {
+      public void actionPerformed(java.awt.event.ActionEvent e) {
+        testSsh();
+      }
+    });
     checkPublicSchema.setEnabled(Application.get().isUserAdmin());
     checkPublicSchema.setSelected(schema.getUsrId() == null);
     initializing = false;
@@ -597,13 +613,65 @@ public class SchemaEditDialog extends javax.swing.JDialog {
     super.dispose();
   }
   
+  /** Pola okna do rekordu; I26: wlasnosci uzytkownika = pole "Inne parametry" + ustawienia z zakladki SSH */
+  private void updateRecord() throws UseDBException {
+    schemaLink.updateRecord(schema);
+    String text = sshPanel.getConfig().toText(textUserProperties.getText());
+    if (text.trim().isEmpty()) {
+      schema.setUserProperties((Properties)null);
+    } else {
+      schema.setUserProperties(text);
+    }
+  }
+
+  /** I26: przycisk "Sprawdz SSH" - samo logowanie do serwera SSH (bez bazy) */
+  private void testSsh() {
+    final SshTunnel.Config config = sshPanel.getConfig();
+    String error = config.validate();
+    if (error != null) {
+      MessageBox.show(this, stringManager.getString("error"), error, ModalResult.OK, MessageBox.ERROR);
+      return;
+    }
+    TaskPool.getTaskPool().addTask(new Task(stringManager.getString("SshTunnelPanel-testing")) {
+      @Override
+      public void run() {
+        WaitDialog.showWaitDialog(getDescription(), 100);
+        try {
+          SshTunnel tunnel = SshTunnel.open(config, null, 0, SwingSshPrompter.knownHostsFile(), new SwingSshPrompter());
+          final String version = tunnel.getServerVersion();
+          tunnel.close();
+          WaitDialog.hideWaitDialog();
+          java.awt.EventQueue.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+              MessageBox.show(SchemaEditDialog.this, stringManager.getString("SchemaEditDialog-success"),
+                String.format(stringManager.getString("SshTunnelPanel-test-ok"), version), ModalResult.OK, MessageBox.INFORMATION);
+            }
+          });
+        } catch (final Throwable ex) {
+          WaitDialog.hideWaitDialog();
+          java.awt.EventQueue.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+              MessageBox.show(SchemaEditDialog.this, stringManager.getString("error"), ex.getMessage(), ModalResult.OK, MessageBox.ERROR);
+            }
+          });
+        }
+      }
+    });
+  }
+
   private void updateSchema() throws Exception {
     String oracleError = validateOracle();
     if (oracleError != null) {
       throw new Exception(oracleError);
     }
+    String sshError = sshPanel.getConfig().validate();
+    if (sshError != null) {
+      throw new Exception(sshError);
+    }
     syncOracle();
-    schemaLink.updateRecord(schema);
+    updateRecord();
     if (checkPublicSchema.isSelected()) {
       schema.setUsrId(null);
     }
@@ -1040,9 +1108,14 @@ private void cmTestActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:
       MessageBox.show(this, stringManager.getString("error"), oracleError, ModalResult.OK, MessageBox.ERROR);
       return;
     }
+    String sshError = sshPanel.getConfig().validate();
+    if (sshError != null) {
+      MessageBox.show(this, stringManager.getString("error"), sshError, ModalResult.OK, MessageBox.ERROR);
+      return;
+    }
     syncOracle();
     try {
-      schemaLink.updateRecord(schema);
+      updateRecord();
       TaskPool.getTaskPool().addTask(new Task(stringManager.getString("SchemaEditDialog-connection-testing")) {
         String url = textSchUrl.getText();
         String user = textSchUser.getText();

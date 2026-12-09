@@ -54,6 +54,10 @@ class SchedulerObjectPanel extends JPanel {
   private final List<ViewTable> detailTables = new ArrayList<ViewTable>();
   private final List<ViewTableLoader> detailLoaders = new ArrayList<ViewTableLoader>();
   private final List<JButton> actionButtons = new ArrayList<JButton>();
+  /** Zakladka "Diagram" chaina (tylko dla chainow) */
+  private final SchedulerChainPanel chainPanel;
+  /** Indeks pierwszej zakladki szczegolow z zapytaniem (po wlasciwosciach i diagramie) */
+  private final int firstDetailTab;
   private final javax.swing.Timer selectionTimer;
   private String schemaName;
   private boolean loaded = false;
@@ -135,6 +139,13 @@ class SchedulerObjectPanel extends JPanel {
     properties.getColumnModel().getColumn(0).setPreferredWidth(180);
     properties.getColumnModel().getColumn(1).setPreferredWidth(500);
     detailTabs.addTab(stringManager.getString("Scheduler-tab-properties"), new JScrollPane(properties));
+    if ("chains".equals(spec.id)) {
+      chainPanel = new SchedulerChainPanel(database);
+      detailTabs.addTab(stringManager.getString("SchedChain-tab"), chainPanel);
+    } else {
+      chainPanel = null;
+    }
+    firstDetailTab = detailTabs.getTabCount();
     for (SchedulerSpec.Detail d : spec.details) {
       ViewTable t = new ViewTable();
       t.getQuery().setDatabase(database);
@@ -238,6 +249,9 @@ class SchedulerObjectPanel extends JPanel {
 
   void dispose() {
     selectionTimer.stop();
+    if (chainPanel != null) {
+      chainPanel.dispose();
+    }
     listLoader.dispose();
     for (ViewTableLoader l : detailLoaders) {
       l.dispose();
@@ -285,7 +299,10 @@ class SchedulerObjectPanel extends JPanel {
         t.getQuery().close();
       }
     }
-    int tab = detailTabs.getSelectedIndex() - 1;
+    if (chainPanel != null && detailTabs.getSelectedComponent() == chainPanel && (objectChanged || tabChanged)) {
+      chainPanel.setChain(name == null ? null : owner, name);
+    }
+    int tab = detailTabs.getSelectedIndex() - firstDetailTab;
     if (tab >= 0 && tab < detailTables.size() && (objectChanged || tabChanged)) {
       ViewTable t = detailTables.get(tab);
       if (name == null) {
@@ -360,6 +377,9 @@ class SchedulerObjectPanel extends JPanel {
       command.paramByName("NAME").setString(qualified);
       command.execute();
       refresh();
+      if (chainPanel != null) {
+        chainPanel.reloadSoon();
+      }
     } catch (Exception ex) {
       MessageBox.show(this, actionTitle, ex.getMessage(), ModalResult.OK, MessageBox.ERROR);
     }

@@ -29,6 +29,8 @@ public class OrbadaDatabase extends Database {
   private final static StringManager stringManager = StringManagerFactory.getStringManager(Consts.class);
 
   private SchemaSession schemaSession;
+  /** I26: tunel SSH tego polaczenia albo null */
+  private pl.mpak.orbada.util.SshTunnel sshTunnel;
   
   public OrbadaDatabase() {
     super();
@@ -45,7 +47,7 @@ public class OrbadaDatabase extends Database {
     schemaSession.setOsesId(Application.get().getOrbadaSessionId());
     schemaSession.setSchId(schId);
     schemaSession.setUser(getUserName());
-    schemaSession.setUrl(getUrl());
+    schemaSession.setUrl(getUserProperties().getProperty(pl.mpak.orbada.util.SshTunnel.keyOriginalUrl, getUrl()));
     try {
       schemaSession.applyInsert();
       getUserProperties().setProperty("schema-session-id", schemaSession.getId());
@@ -71,7 +73,11 @@ public class OrbadaDatabase extends Database {
         ExceptionUtil.processException(ex);
       }
     }
-    super.disconnect();
+    try {
+      super.disconnect();
+    } finally {
+      closeSshTunnel();
+    }
     if (schemaSession != null) {
       schemaSession.setEndTime(new Date().getTime());
       try {
@@ -79,6 +85,22 @@ public class OrbadaDatabase extends Database {
       } catch (Exception ex) {
         ExceptionUtil.processException(ex);
       }
+    }
+  }
+
+  void setSshTunnel(pl.mpak.orbada.util.SshTunnel tunnel) {
+    this.sshTunnel = tunnel;
+  }
+
+  /** I26: tunel SSH polaczenia (null - polaczenie bez tunelu) */
+  public pl.mpak.orbada.util.SshTunnel getSshTunnel() {
+    return sshTunnel;
+  }
+
+  void closeSshTunnel() {
+    if (sshTunnel != null) {
+      sshTunnel.close();
+      sshTunnel = null;
     }
   }
 

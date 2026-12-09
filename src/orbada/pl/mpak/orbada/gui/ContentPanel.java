@@ -6,6 +6,7 @@ import javax.swing.JTextField;
 import pl.mpak.orbada.Consts;
 import pl.mpak.orbada.plugins.IViewAccesibilities;
 import pl.mpak.orbada.gui.cm.ComponentActionsAction;
+import pl.mpak.orbada.gui.comps.table.TableEditor;
 import pl.mpak.sky.gui.mr.ModalResult;
 import pl.mpak.sky.gui.swing.MessageBox;
 import pl.mpak.sky.gui.swing.SwingUtil;
@@ -31,6 +32,8 @@ public class ContentPanel extends javax.swing.JPanel implements ITabObjectInfo {
   protected String currentTableName = "";
   private boolean requestRefresh = false;
   private boolean closing = false;
+  /** F16: edycja danych tabeli z nawigatorem */
+  protected TableEditor tableEditor;
   
   /** Creates new form TableContentPanel 
    * @param accesibilities 
@@ -48,6 +51,9 @@ public class ContentPanel extends javax.swing.JPanel implements ITabObjectInfo {
     ((JTextField)textFilter.getEditor().getEditorComponent()).getComponentPopupMenu().addSeparator();
     ((JTextField)textFilter.getEditor().getEditorComponent()).getComponentPopupMenu().add(cmSearch);
     new ComponentActionsAction(getDatabase(), tableContent, buttonActions, menuActions, "orbada-content-actions");
+    tableEditor = new TableEditor(this, tableContent);
+    toolBarContent.addSeparator();
+    tableEditor.addButtons(toolBarContent, true, null);
   }
 
   protected Database getDatabase() {
@@ -102,8 +108,20 @@ public class ContentPanel extends javax.swing.JPanel implements ITabObjectInfo {
           cmRefresh.setEnabled(false);
         }
       });
+      boolean wasEditing = false;
       try {
         requestRefresh = false;
+        if (tableEditor.isEditing()) {
+          if (java.awt.EventQueue.isDispatchThread()) {
+            if (!tableEditor.setEditing(false)) {
+              return;
+            }
+            wasEditing = true;
+          }
+          else {
+            tableEditor.resetState();
+          }
+        }
         tableContent.getQuery().close();
         if (StringUtil.equals(currentTableName, "")) {
           return;
@@ -120,6 +138,9 @@ public class ContentPanel extends javax.swing.JPanel implements ITabObjectInfo {
         tableContent.getQuery().open();
         if (!tableContent.getQuery().isEmpty()) {
           tableContent.changeSelection(0, 0);
+        }
+        if (wasEditing) {
+          tableEditor.setEditing(true);
         }
       } catch (Exception ex) {
         ExceptionUtil.processException(ex);
@@ -141,6 +162,7 @@ public class ContentPanel extends javax.swing.JPanel implements ITabObjectInfo {
       currentCatalogName = catalogName;
       currentSchemaName = schemaName;
       currentTableName = objectName.trim();
+      tableEditor.setTable(currentCatalogName, currentSchemaName, currentTableName);
       textFilter.setText("");
       if (isVisible()) {
         refresh();
@@ -153,12 +175,13 @@ public class ContentPanel extends javax.swing.JPanel implements ITabObjectInfo {
   
   @Override
   public boolean canClose() {
-    return true;
+    return !tableEditor.isEditing() || tableEditor.setEditing(false);
   }
 
   @Override
   public void close() throws IOException {
     closing = true;
+    tableEditor.resetState();
     tableContent.getQuery().close();
     accesibilities = null;
   }

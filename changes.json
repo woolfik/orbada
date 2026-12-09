@@ -1,22 +1,78 @@
 {
   "specVersion": "1.0.0.0",
   "application": "Orbada",
-  "generated": "2026-11-28 21:40:58",
+  "generated": "2026-12-09 11:18:48",
   "projectPage": "https://github.com/woolfik/orbada",
   "lastVersion": {
-    "id": "20261128214058-1311000000000000-00000000",
-    "created": "2026-11-28 21:40:58",
-    "updated": "2026-11-28 21:40:58",
-    "released": "2026-11-28",
-    "version": "1.3.11.510 Fuerteventura, Hiszpania",
+    "id": "20261209111848-1312000000000000-00000000",
+    "created": "2026-12-09 11:18:48",
+    "updated": "2026-12-09 11:18:48",
+    "released": "2026-12-09",
+    "version": "1.3.12.511 Fuerteventura, Hiszpania",
     "description": "",
     "downloadPage": "https://github.com/woolfik/orbada/releases/latest",
-    "downloadUrl": "https://github.com/woolfik/orbada/releases/download/v1.3.11/orbada-1.3.11.zip",
-    "sha256": "9548cdfa32d2c97f114ce8b49bf1ed0465a5eb1dd3b1d54d4a209c205176b28c",
-    "size": 121336645
+    "downloadUrl": "https://github.com/woolfik/orbada/releases/download/v1.3.12/orbada-1.3.12.zip",
+    "sha256": "2c421dcec7cea0ef8e59959c36b09fea520e7d731a222400b205ec34656d4ba7",
+    "size": 129942311
   },
   "versions": [
     {
+      "id": "20261209111848-1312000000000000-00000000",
+      "created": "2026-12-09 11:18:48",
+      "updated": "2026-12-09 11:18:48",
+      "released": "2026-12-09",
+      "version": "1.3.12.511 Fuerteventura, Hiszpania",
+      "description": "",
+      "downloadPage": "https://github.com/woolfik/orbada/releases/latest",
+      "downloadUrl": "https://github.com/woolfik/orbada/releases/download/v1.3.12/orbada-1.3.12.zip",
+      "sha256": "2c421dcec7cea0ef8e59959c36b09fea520e7d731a222400b205ec34656d4ba7",
+      "size": 129942311,
+      "details": [
+        {
+          "id": "20261209111848-1312000000000000-00000001",
+          "created": "2026-12-09 11:18:48",
+          "updated": "2026-12-09 11:18:48",
+          "type": "Added",
+          "title": "Po\u0142\u0105czenie przez tunel SSH"
+        },
+        {
+          "id": "20261209111848-1312000000000000-00000002",
+          "created": "2026-12-09 11:18:48",
+          "updated": "2026-12-09 11:18:48",
+          "type": "Added",
+          "title": "Edycja danych tabeli z nawigatorem i skryptem SQL"
+        },
+        {
+          "id": "20261209111848-1312000000000000-00000003",
+          "created": "2026-12-09 11:18:48",
+          "updated": "2026-12-09 11:18:48",
+          "type": "Added",
+          "title": "Diagram ER schematu"
+        },
+        {
+          "id": "20261209111848-1312000000000000-00000004",
+          "created": "2026-12-09 11:18:48",
+          "updated": "2026-12-09 11:18:48",
+          "type": "Added",
+          "title": "Diagram chaina i ponowienie od kroku"
+        },
+        {
+          "id": "20261209111848-1312000000000000-00000005",
+          "created": "2026-12-09 11:18:48",
+          "updated": "2026-12-09 11:18:48",
+          "type": "Fixed",
+          "title": "Zaktualizowana biblioteka Excela"
+        },
+        {
+          "id": "20261209111848-1312000000000000-00000006",
+          "created": "2026-12-09 11:18:48",
+          "updated": "2026-12-09 11:18:48",
+          "type": "Fixed",
+          "title": "Scheduler, zak\u0142adka \u201eUruchomione\u201d chaina"
+        }
+      ]
+    },
+{
       "id": "20261128214058-1311000000000000-00000000",
       "created": "2026-11-28 21:40:58",
       "updated": "2026-11-28 21:40:58",
